@@ -28,6 +28,10 @@ type Agent struct {
 	Activity string // what the agent is doing right now
 	Plan     []PlanBlock
 
+	// A detour is an activity chosen in place of the plan, until a time.
+	detour      string
+	detourUntil clock.Time
+
 	// pending holds observations made this tick; they are rated for
 	// importance in one batch and then written to memory.
 	pending []memory.Memory
@@ -51,6 +55,25 @@ func New(c town.Character, t *town.Town, client llm.Client, e embed.Embedder, pr
 		seen:     map[string]bool{},
 		lastTalk: map[string]clock.Time{},
 	}
+}
+
+// SetDetour replaces the planned activity with activity until the given time.
+func (a *Agent) SetDetour(activity string, until clock.Time) {
+	a.detour, a.detourUntil = activity, until
+}
+
+// IntendedActivity returns what the agent should be doing now: a detour if
+// one is active, otherwise the current plan block's activity.
+func (a *Agent) IntendedActivity(now clock.Time) (activity, location string) {
+	blk, ok := a.CurrentBlock(now)
+	if !ok {
+		blk = PlanBlock{Activity: "has some free time", Location: a.Char.Home}
+	}
+	if a.detour != "" && now < a.detourUntil {
+		return a.detour, a.Location
+	}
+	a.detour = ""
+	return blk.Activity, blk.Location
 }
 
 // Name returns the character's name.
