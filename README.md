@@ -71,4 +71,13 @@ embeddings for retrieval. Model access through one small interface so backends c
 
 ## Status
 
-Idea stage — nothing runs yet.
+v0 in progress on branch `feat/v0-core`: the core loop runs end to end with a scripted
+(no-model) backend — plans, movement, memories with scored retrieval, conversations,
+batched importance rating, record/replay. Ollama and Claude backends are next.
+
+```sh
+make build
+./bin/smalltown run --days 1 --seed 3 --out runs/demo   # prints the day log
+./bin/smalltown replay runs/demo                         # same log, zero model calls
+make test
+```
