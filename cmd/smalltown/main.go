@@ -14,11 +14,11 @@ import (
 	"os/signal"
 	"path/filepath"
 
+	"github.com/amirradjou/smalltown/internal/agent"
 	"github.com/amirradjou/smalltown/internal/daylog"
 	"github.com/amirradjou/smalltown/internal/embed"
 	"github.com/amirradjou/smalltown/internal/event"
 	"github.com/amirradjou/smalltown/internal/llm"
-	"github.com/amirradjou/smalltown/internal/llm/fake"
 	"github.com/amirradjou/smalltown/internal/llm/record"
 	"github.com/amirradjou/smalltown/internal/sim"
 	"github.com/amirradjou/smalltown/internal/town"
@@ -73,7 +73,7 @@ func flags(name string, o *options) *flag.FlagSet {
 	fs.IntVar(&o.days, "days", 1, "simulated days to run")
 	fs.IntVar(&o.tick, "tick", 30, "simulated minutes per tick")
 	fs.Uint64Var(&o.seed, "seed", 1, "seed for the simulation and the fake model")
-	fs.StringVar(&o.model, "model", "fake", "model backend: fake")
+	fs.StringVar(&o.model, "model", "fake", "model backend: fake (scripted, no model)")
 	fs.StringVar(&o.out, "out", "", "directory to write events.jsonl and calls.jsonl to (default: none)")
 	fs.BoolVar(&o.verbose, "verbose", false, "print events as they happen")
 	fs.IntVar(&o.lines, "lines", 6, "maximum lines per conversation")
@@ -87,7 +87,11 @@ func runCmd(ctx context.Context, args []string, stdout, stderr io.Writer) error 
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	client, err := newClient(o)
+	tn, err := town.Load(o.town)
+	if err != nil {
+		return err
+	}
+	client, err := newClient(o, tn)
 	if err != nil {
 		return err
 	}
@@ -181,10 +185,10 @@ func simulate(ctx context.Context, o options, client llm.Client, events io.Write
 	return daylog.Write(stdout, log.All())
 }
 
-func newClient(o options) (llm.Client, error) {
+func newClient(o options, tn *town.Town) (llm.Client, error) {
 	switch o.model {
 	case "fake":
-		return fake.New(o.seed), nil
+		return agent.NewScripted(tn, o.seed), nil
 	default:
 		return nil, fmt.Errorf("unknown model backend %q", o.model)
 	}
