@@ -36,15 +36,16 @@ func (a *Agent) CurrentBlock(t clock.Time) (PlanBlock, bool) {
 func (a *Agent) PlanDay(ctx context.Context, now clock.Time) (string, error) {
 	recent := a.Memory.Recent(12)
 	system := a.situation(now) + fmt.Sprintf(`
-Plan %s's day %d from waking (%s) to bed (%s) as 4 to 8 blocks. Blocks must be in order and must not overlap.
-Routine days are fine; let the character's job, habits, worries and relationships shape the day. Use location ids from the list of places.`,
+Plan %s's day %d from waking (%s) to bed (%s) as 4 to 8 blocks. Blocks are in order, each ends when the next starts, and none overlap.
+Routine days are fine; let the character's job, habits, worries and relationships shape the day. Use location ids from the list of places.
+Example block: {"start": "07:00", "end": "12:00", "activity": "opens the café and serves the breakfast regulars", "location": "cafe"}`,
 		a.Char.Name, now.Day(), a.Char.Wake, a.Char.Sleep) + memoriesSection("Recent memories", recent)
 
 	req := llm.Request{
 		Prefix:    a.Prefix,
 		System:    system,
 		Messages:  []llm.Message{{Role: "user", Text: "Write the plan."}},
-		Output:    planSchema(a.Town.LocationIDs()),
+		Output:    planSchema(a.Town.LocationIDs(), slots(a.Char.WakeMinute(), a.Char.SleepMinute())),
 		MaxTokens: 1024,
 		Tier:      llm.Cheap,
 	}
@@ -84,21 +85,43 @@ Routine days are fine; let the character's job, habits, worries and relationship
 	return summary, err
 }
 
-func planSchema(locations []string) *llm.Schema {
+// slots lists the half-hour clock times from wake to sleep inclusive; plans
+// are made of those so the model cannot invent unparsable times.
+func slots(wake, sleep int) []string {
+	var out []string
+	for m := wake - wake%30; m <= sleep; m += 30 {
+		out = append(out, clockOf(m))
+	}
+	return out
+}
+
+func planSchema(locations, times []string) *llm.Schema {
 	return &llm.Schema{Name: "plan_day", Schema: llm.Object(map[string]any{
 		"blocks": llm.Array("the day's blocks in order", llm.Object(map[string]any{
-			"start":    llm.String("start time, HH:MM"),
-			"end":      llm.String("end time, HH:MM"),
+			"start":    llm.Enum("start time", times),
+			"end":      llm.Enum("end time, later than start", times),
 			"activity": llm.String("what the character does, a short phrase in the present tense, e.g. 'opens the café and serves the breakfast regulars'"),
 			"location": llm.Enum("where, a location id", locations),
 		})),
 	})}
 }
 
-// normalisePlan sorts blocks, drops empty or overlapping ones, clips them to
-// the waking day and fills gaps so every waking minute is covered.
+// normalisePlan sorts blocks by start, repairs an end that is not after its
+// start by using the next block's start, drops empty or overlapping ones,
+// clips them to the waking day and fills gaps so every waking minute is
+// covered.
 func normalisePlan(blocks []PlanBlock, wake, sleep int, home string) []PlanBlock {
 	sort.SliceStable(blocks, func(i, j int) bool { return blocks[i].Start < blocks[j].Start })
+	for i := range blocks {
+		if blocks[i].End > blocks[i].Start {
+			continue
+		}
+		if i+1 < len(blocks) {
+			blocks[i].End = blocks[i+1].Start
+		} else {
+			blocks[i].End = sleep
+		}
+	}
 	var out []PlanBlock
 	cursor := wake
 	for _, b := range blocks {

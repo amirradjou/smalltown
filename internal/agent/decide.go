@@ -138,7 +138,7 @@ Decide what ` + a.Char.Name + ` does next: "continue" the plan, "do" something e
 func decideSchema(eligible []string) *llm.Schema {
 	actions := []string{"continue", "do"}
 	props := map[string]any{
-		"activity": llm.String("for do: what the character does instead, a short present-tense phrase; empty otherwise"),
+		"activity": llm.String("for do: what the character does instead, third person present tense like 'wipes down the counter'; empty otherwise"),
 		"thought":  llm.String("one sentence of inner monologue, first person"),
 	}
 	if len(eligible) > 0 {

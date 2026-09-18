@@ -67,6 +67,7 @@ func TestPlanDayWithRealisticFake(t *testing.T) {
 			{"start": "06:30", "end": "07:00", "activity": "gets bread from Tomas", "location": "bakery"},
 			{"start": "13:30", "end": "15:00", "activity": "overlaps and gets clipped", "location": "park"},
 			{"start": "nonsense", "end": "16:00", "activity": "dropped", "location": "park"},
+			{"start": "16:00", "end": "15:00", "activity": "end repaired from next start", "location": "park"},
 			{"start": "20:00", "end": "23:30", "activity": "closes up and reads", "location": "mars"},
 		}}, nil
 	}
@@ -80,7 +81,8 @@ func TestPlanDayWithRealisticFake(t *testing.T) {
 		{7 * 60, 9 * 60, "has some free time", "mira_home"},
 		{9 * 60, 14 * 60, "serves lunch", "cafe"},
 		{14 * 60, 15 * 60, "overlaps and gets clipped", "park"},
-		{15 * 60, 20 * 60, "has some free time", "mira_home"},
+		{15 * 60, 16 * 60, "has some free time", "mira_home"},
+		{16 * 60, 20 * 60, "end repaired from next start", "park"},
 		{20 * 60, 23 * 60, "closes up and reads", "mira_home"},
 	}
 	if len(a.Plan) != len(want) {
@@ -99,6 +101,17 @@ func TestPlanDayWithRealisticFake(t *testing.T) {
 	}
 	if a.Memory.Len() != 1 || !strings.HasPrefix(a.Memory.All()[0].Text, "My plan for day 1") {
 		t.Fatalf("plan memory = %+v", a.Memory.All())
+	}
+}
+
+func TestSlots(t *testing.T) {
+	got := slots(6*60+30, 8*60)
+	want := []string{"06:30", "07:00", "07:30", "08:00"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("slots = %v", got)
+	}
+	if got := slots(4*60+45, 6*60); got[0] != "04:30" {
+		t.Fatalf("odd wake time should round down: %v", got)
 	}
 }
 

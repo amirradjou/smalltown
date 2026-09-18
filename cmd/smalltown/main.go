@@ -19,6 +19,7 @@ import (
 	"github.com/amirradjou/smalltown/internal/embed"
 	"github.com/amirradjou/smalltown/internal/event"
 	"github.com/amirradjou/smalltown/internal/llm"
+	"github.com/amirradjou/smalltown/internal/llm/ollama"
 	"github.com/amirradjou/smalltown/internal/llm/record"
 	"github.com/amirradjou/smalltown/internal/sim"
 	"github.com/amirradjou/smalltown/internal/town"
@@ -57,14 +58,16 @@ func run(args []string, stdout, stderr io.Writer) error {
 }
 
 type options struct {
-	town    string
-	days    int
-	tick    int
-	seed    uint64
-	model   string
-	out     string
-	verbose bool
-	lines   int
+	town       string
+	days       int
+	tick       int
+	seed       uint64
+	model      string
+	cheapModel string
+	smartModel string
+	out        string
+	verbose    bool
+	lines      int
 }
 
 func flags(name string, o *options) *flag.FlagSet {
@@ -73,7 +76,9 @@ func flags(name string, o *options) *flag.FlagSet {
 	fs.IntVar(&o.days, "days", 1, "simulated days to run")
 	fs.IntVar(&o.tick, "tick", 30, "simulated minutes per tick")
 	fs.Uint64Var(&o.seed, "seed", 1, "seed for the simulation and the fake model")
-	fs.StringVar(&o.model, "model", "fake", "model backend: fake (scripted, no model)")
+	fs.StringVar(&o.model, "model", "fake", "model backend: fake (scripted, no model) or ollama")
+	fs.StringVar(&o.cheapModel, "cheap-model", "", "model for routine calls (ollama default: qwen2.5:3b)")
+	fs.StringVar(&o.smartModel, "smart-model", "", "model for conversations and reflections (default: the cheap model)")
 	fs.StringVar(&o.out, "out", "", "directory to write events.jsonl and calls.jsonl to (default: none)")
 	fs.BoolVar(&o.verbose, "verbose", false, "print events as they happen")
 	fs.IntVar(&o.lines, "lines", 6, "maximum lines per conversation")
@@ -189,6 +194,17 @@ func newClient(o options, tn *town.Town) (llm.Client, error) {
 	switch o.model {
 	case "fake":
 		return agent.NewScripted(tn, o.seed), nil
+	case "ollama":
+		cheap := o.cheapModel
+		if cheap == "" {
+			cheap = "qwen2.5:3b"
+		}
+		c := ollama.New("", cheap)
+		if o.smartModel != "" {
+			c.Models[llm.Smart] = o.smartModel
+		}
+		c.Seed = int(o.seed)
+		return c, nil
 	default:
 		return nil, fmt.Errorf("unknown model backend %q", o.model)
 	}
