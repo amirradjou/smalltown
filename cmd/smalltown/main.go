@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 
 	"github.com/amirradjou/smalltown/internal/agent"
 	"github.com/amirradjou/smalltown/internal/daylog"
@@ -69,7 +70,14 @@ type options struct {
 	out        string
 	verbose    bool
 	lines      int
+	events     multiFlag
 }
+
+// multiFlag collects a repeatable string flag.
+type multiFlag []string
+
+func (m *multiFlag) String() string     { return strings.Join(*m, "; ") }
+func (m *multiFlag) Set(v string) error { *m = append(*m, v); return nil }
 
 func flags(name string, o *options) *flag.FlagSet {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
@@ -83,6 +91,7 @@ func flags(name string, o *options) *flag.FlagSet {
 	fs.StringVar(&o.out, "out", "", "directory to write events.jsonl and calls.jsonl to (default: none)")
 	fs.BoolVar(&o.verbose, "verbose", false, "print events as they happen")
 	fs.IntVar(&o.lines, "lines", 6, "maximum lines per conversation")
+	fs.Var(&o.events, "event", "director event \"<day> <HH:MM> [@location] <text>\" (repeatable)")
 	return fs
 }
 
@@ -162,6 +171,14 @@ func simulate(ctx context.Context, o options, client llm.Client, events io.Write
 	if err != nil {
 		return err
 	}
+	var scheduled []sim.Scheduled
+	for _, e := range o.events {
+		ev, err := sim.ParseScheduled(e)
+		if err != nil {
+			return err
+		}
+		scheduled = append(scheduled, ev)
+	}
 	meter := llm.NewMeter(client)
 	log := event.New(events)
 	cfg := sim.Config{
@@ -169,6 +186,7 @@ func simulate(ctx context.Context, o options, client llm.Client, events io.Write
 		TickMinutes: o.tick,
 		Seed:        o.seed,
 		MaxLines:    o.lines,
+		Events:      scheduled,
 		Warn:        func(err error) { fmt.Fprintln(stderr, "warning:", err) },
 		OnDayEnd: func(day int) {
 			u := meter.Reset()

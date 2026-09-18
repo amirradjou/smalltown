@@ -25,6 +25,8 @@ type Config struct {
 	TickMinutes int    // simulated minutes per tick (default 30)
 	Seed        uint64 // orders agents within a tick
 	MaxLines    int    // conversation line budget (default 6)
+	// Events are director events, fired when the clock reaches them.
+	Events []Scheduled
 	// Warn receives non-fatal problems (e.g. a bad importance rating).
 	Warn func(error)
 	// OnEvent is called for every event as it is logged.
@@ -61,6 +63,7 @@ func New(t *town.Town, client llm.Client, e embed.Embedder, log *event.Log, cfg 
 	if cfg.Warn == nil {
 		cfg.Warn = func(error) {}
 	}
+	sort.SliceStable(cfg.Events, func(i, j int) bool { return cfg.Events[i].At < cfg.Events[j].At })
 	s := &Sim{
 		Town:   t,
 		Log:    log,
@@ -100,6 +103,9 @@ func (s *Sim) Step(ctx context.Context) error {
 		return err
 	}
 	if err := s.follow(now); err != nil {
+		return err
+	}
+	if err := s.fireScheduled(now); err != nil {
 		return err
 	}
 	if err := s.act(ctx, now); err != nil {
