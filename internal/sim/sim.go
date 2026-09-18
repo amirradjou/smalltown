@@ -157,18 +157,25 @@ func (s *Sim) follow(now clock.Time) error {
 			continue
 		}
 		activity, location := a.IntendedActivity(now)
-		if location != a.Location {
-			a.Location = location
+		moved, changed := location != a.Location, activity != a.Activity
+		a.Location, a.Activity = location, activity
+		var e event.Event
+		switch {
+		case moved && changed:
+			// One line for the common case so the day log reads as prose.
 			a.ForgetPresence()
-			if err := s.emit(event.Event{Time: now, Kind: event.KindMove, Actor: a.Name(), Location: location, Text: "goes to " + a.LocationName(location)}); err != nil {
-				return err
-			}
+			e = event.Event{Kind: event.KindMove, Text: "goes to " + a.LocationName(location) + " and " + activity}
+		case moved:
+			a.ForgetPresence()
+			e = event.Event{Kind: event.KindMove, Text: "goes to " + a.LocationName(location)}
+		case changed:
+			e = event.Event{Kind: event.KindDo, Text: activity}
+		default:
+			continue
 		}
-		if activity != a.Activity {
-			a.Activity = activity
-			if err := s.emit(event.Event{Time: now, Kind: event.KindDo, Actor: a.Name(), Location: location, Text: activity}); err != nil {
-				return err
-			}
+		e.Time, e.Actor, e.Location = now, a.Name(), location
+		if err := s.emit(e); err != nil {
+			return err
 		}
 	}
 	return nil
