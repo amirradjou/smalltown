@@ -53,27 +53,40 @@ relationships; stories emerge from the simulation instead of being scripted.
   gitignored — use `make build` (→ `bin/`).
 - pre-commit: the dnephin `go-vet` hook fails on the repo root, so `go vet ./...` is a local hook.
 
-## Status / how to continue (updated 2026-09-17)
-Branch `feat/v0-core` (not merged). Working end to end with the scripted fake:
-`make build && ./bin/smalltown run --days 1 --seed 3 --out runs/demo` then `./bin/smalltown replay runs/demo`.
+## Status / how to continue (updated 2026-09-24)
+Branch `feat/v0-core` (not merged, pushed). Working end to end:
 
-Next steps, in order (each a small commit):
-1. `sim.follow`: when location *and* activity change in one tick, emit one Move event
-   "goes to X and <activity>" instead of two lines (readability of the day log).
-2. `internal/llm/ollama`: backend over `POST /api/chat` with `format` = the JSON schema,
-   `stream:false`, `options.seed`; model per tier via flags (`--cheap-model`, `--smart-model`;
-   local `qwen2.5:3b` is pulled). Test with `httptest`. Wire `--model ollama` in the CLI.
-3. `internal/llm/claude`: Anthropic Go SDK (`github.com/anthropics/anthropic-sdk-go`),
-   `client.Messages.New`, `System` = two text blocks with `CacheControl` on the Prefix block,
-   structured output via `output_config.format` (JSON schema; objects need
-   `additionalProperties:false`, no numeric bounds — schemas already comply), effort `low` for
-   cheap tier. Default model `claude-opus-5` for smart, `claude-haiku-4-5` for cheap. Map
-   `Usage` incl. cache read/write. Load the `claude-api` skill before writing it.
-4. `internal/memory/sqlite`: persist streams (modernc.org/sqlite, no cgo) so runs can resume;
-   `--out` dir gets `memory.db`.
-5. Director events: `--event "1 09:00 The bakery's oven breaks down"` → `KindWorld` event
-   perceived by everyone (perception already handles Location=="" world events).
-6. End-of-day digest (smart tier) + reflections (v2 in README).
-7. README: replace "Status: idea stage" with usage + what works; then open the PR for
-   `feat/v0-core` (user merges PRs themselves) and register the project in HQ
-   (`~/Projects/hq/projects.yaml`, `/hq` skill).
+```sh
+make build
+./bin/smalltown run --days 1 --seed 3 --out runs/demo            # scripted, no model
+./bin/smalltown run --model ollama --days 1 --tick 60 --out runs/o # local qwen2.5:3b
+./bin/smalltown run --days 3 --resume runs/demo                   # replay, then continue live
+./bin/smalltown replay runs/demo                                  # zero model calls
+./bin/smalltown run --seed 3 --event "1 12:00 @bridge A barge runs aground."
+make test
+```
+
+Done: clock, event log, town YAML, embeddings, memory + retrieval, llm interface/meter/schemas,
+fake + scripted + ollama + claude backends, record/replay/resume, agent (plan, perceive, decide,
+converse, batch importance), sim loop, director events, day log, CLI, memories.jsonl export.
+
+**Open bug (next thing to fix):** `replay` of a run produced by `--resume` diverges
+(`ErrDiverged` at ~call 20 of day 1) even though a plain `run`→`replay` round-trip is clean and
+`TestRunIsDeterministicAndReplays` passes. Reproduce:
+`./bin/smalltown run --seed 3 --days 1 --out runs/r && ./bin/smalltown run --seed 3 --days 3 --resume runs/r && ./bin/smalltown replay runs/r --days 3`.
+First thing to check: run the same 3-day sim twice with `--out a` / `--out b` and diff the call
+hash sequences (`jq -r .hash`) — establishes whether a 3-day run is deterministic at all, or
+whether the duplicate-hash queues in `record.Replayer` are served in a different order when the
+recording was written across two processes. 38 of 150 entries share a hash with another entry,
+which is legitimate (identical prompts recur), so ordering within a hash queue is the suspect.
+
+Remaining v0 steps, in order (each a small commit):
+1. Fix the resume-then-replay divergence above.
+2. `internal/memory/sqlite`: persist streams (modernc.org/sqlite, no cgo) so a resumed run keeps
+   its memories instead of rebuilding them from replayed calls; `--out` dir gets `memory.db`.
+3. End-of-day digest (smart tier) written as a `KindDigest` event + reflections (README v2).
+4. Live smoke test of the Claude backend once credentials exist on this machine
+   (`ANTHROPIC_API_KEY` is unset and the `ant` CLI is not installed here); check
+   `cache_read_input_tokens` is non-zero from the second call on.
+5. README: usage section from the commands above; then open the PR for `feat/v0-core`
+   (the user merges PRs themselves) and register the project in HQ (`~/Projects/hq/projects.yaml`).

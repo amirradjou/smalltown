@@ -3,6 +3,7 @@ package record
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -68,5 +69,48 @@ func TestRecordThenReplay(t *testing.T) {
 func TestReplayerRejectsGarbage(t *testing.T) {
 	if _, err := NewReplayer(bytes.NewReader([]byte("{not json\n"))); err == nil {
 		t.Fatal("expected an error")
+	}
+}
+
+func TestResumerReplaysThenGoesLive(t *testing.T) {
+	var buf bytes.Buffer
+	ctx := context.Background()
+	rec := NewRecorder(fake.New(1), &buf)
+	a := llm.Request{System: "a", Output: schema}
+	b := llm.Request{System: "b", Output: schema}
+	wantA, _ := rec.Complete(ctx, a)
+
+	live := fake.New(99)
+	rs, err := NewResumer(bytes.NewReader(buf.Bytes()), live)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// While a recorded call remains, an unknown request is divergence.
+	if _, err := rs.Complete(ctx, b); !errors.Is(err, ErrDiverged) {
+		t.Fatalf("err = %v", err)
+	}
+	got, err := rs.Complete(ctx, a)
+	if err != nil || string(got.JSON) != string(wantA.JSON) {
+		t.Fatalf("replayed = %s (%v), want %s", got.JSON, err, wantA.JSON)
+	}
+	// Recording exhausted: new requests go to the live client.
+	got, err = rs.Complete(ctx, b)
+	wantB, _ := live.Complete(ctx, b)
+	if err != nil || string(got.JSON) != string(wantB.JSON) || got.Usage.OutputTokens == 0 {
+		t.Fatalf("live = %+v (%v), want %s", got, err, wantB.JSON)
+	}
+	if rs.Replayed() != 1 {
+		t.Fatalf("replayed = %d", rs.Replayed())
+	}
+
+	// Appending continues the sequence numbers.
+	var more bytes.Buffer
+	rec2 := NewRecorderAt(live, &more, rs.Replayed())
+	if _, err := rec2.Complete(ctx, b); err != nil {
+		t.Fatal(err)
+	}
+	var e Entry
+	if err := json.Unmarshal(more.Bytes(), &e); err != nil || e.Seq != 2 {
+		t.Fatalf("appended entry = %+v (%v)", e, err)
 	}
 }

@@ -34,6 +34,12 @@ type Recorder struct {
 // NewRecorder wraps c, recording to w.
 func NewRecorder(c llm.Client, w io.Writer) *Recorder { return &Recorder{Client: c, w: w} }
 
+// NewRecorderAt is NewRecorder with sequence numbers continuing after seq,
+// for appending to an existing recording.
+func NewRecorderAt(c llm.Client, w io.Writer, seq int) *Recorder {
+	return &Recorder{Client: c, w: w, seq: seq}
+}
+
 // Complete implements llm.Client.
 func (r *Recorder) Complete(ctx context.Context, req llm.Request) (llm.Response, error) {
 	resp, err := r.Client.Complete(ctx, req)
@@ -117,3 +123,31 @@ func truncate(s string) string {
 	}
 	return s
 }
+
+// Resumer replays a recording and, once every recorded call has been served,
+// forwards new requests to a live client. A miss while recorded calls remain
+// is still ErrDiverged: resuming must reproduce the original run first.
+type Resumer struct {
+	Replayer *Replayer
+	Live     llm.Client
+}
+
+// NewResumer reads the recording from r and continues with live.
+func NewResumer(r io.Reader, live llm.Client) (*Resumer, error) {
+	rp, err := NewReplayer(r)
+	if err != nil {
+		return nil, err
+	}
+	return &Resumer{Replayer: rp, Live: live}, nil
+}
+
+// Complete implements llm.Client.
+func (r *Resumer) Complete(ctx context.Context, req llm.Request) (llm.Response, error) {
+	if r.Replayer.Remaining() == 0 {
+		return r.Live.Complete(ctx, req)
+	}
+	return r.Replayer.Complete(ctx, req)
+}
+
+// Replayed reports how many calls the recording held.
+func (r *Resumer) Replayed() int { return r.Replayer.total }

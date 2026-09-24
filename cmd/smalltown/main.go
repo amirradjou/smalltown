@@ -6,6 +6,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -68,6 +69,7 @@ type options struct {
 	cheapModel string
 	smartModel string
 	out        string
+	resume     string
 	verbose    bool
 	lines      int
 	events     multiFlag
@@ -88,7 +90,8 @@ func flags(name string, o *options) *flag.FlagSet {
 	fs.StringVar(&o.model, "model", "fake", "model backend: fake (scripted, no model), ollama or claude")
 	fs.StringVar(&o.cheapModel, "cheap-model", "", "model for routine calls (ollama: qwen2.5:3b, claude: "+claude.DefaultCheapModel+")")
 	fs.StringVar(&o.smartModel, "smart-model", "", "model for conversations and reflections (ollama: the cheap model, claude: "+claude.DefaultSmartModel+")")
-	fs.StringVar(&o.out, "out", "", "directory to write events.jsonl and calls.jsonl to (default: none)")
+	fs.StringVar(&o.out, "out", "", "directory to write events.jsonl, calls.jsonl and memories.jsonl to (default: none)")
+	fs.StringVar(&o.resume, "resume", "", "run directory to continue: replays its recording, then runs the remaining days live and appends to it")
 	fs.BoolVar(&o.verbose, "verbose", false, "print events as they happen")
 	fs.IntVar(&o.lines, "lines", 6, "maximum lines per conversation")
 	fs.Var(&o.events, "event", "director event \"<day> <HH:MM> [@location] <text>\" (repeatable)")
@@ -102,6 +105,15 @@ func runCmd(ctx context.Context, args []string, stdout, stderr io.Writer) error 
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	if o.resume != "" {
+		if o.out != "" && o.out != o.resume {
+			return errors.New("run: --resume and --out must be the same directory")
+		}
+		o.out = o.resume
+		if _, err := os.Stat(filepath.Join(o.resume, "town.yaml")); err == nil && !isSet(fs, "town") {
+			o.town = filepath.Join(o.resume, "town.yaml")
+		}
+	}
 	tn, err := town.Load(o.town)
 	if err != nil {
 		return err
@@ -110,28 +122,47 @@ func runCmd(ctx context.Context, args []string, stdout, stderr io.Writer) error 
 	if err != nil {
 		return err
 	}
-	var calls io.Writer = io.Discard
-	var events io.Writer
-	if o.out != "" {
-		if err := os.MkdirAll(o.out, 0o755); err != nil {
-			return err
+	if o.out == "" {
+		return simulate(ctx, o, record.NewRecorder(client, io.Discard), nil, stdout, stderr)
+	}
+
+	if err := os.MkdirAll(o.out, 0o755); err != nil {
+		return err
+	}
+	callsPath := filepath.Join(o.out, "calls.jsonl")
+	replayed := 0
+	if o.resume != "" {
+		prior, err := os.Open(callsPath)
+		if err != nil {
+			return fmt.Errorf("resume: %w", err)
 		}
-		cf, err := os.Create(filepath.Join(o.out, "calls.jsonl"))
+		rs, err := record.NewResumer(prior, client)
+		prior.Close()
 		if err != nil {
 			return err
 		}
-		defer cf.Close()
-		ef, err := os.Create(filepath.Join(o.out, "events.jsonl"))
-		if err != nil {
-			return err
-		}
-		defer ef.Close()
-		calls, events = cf, ef
-		if err := os.WriteFile(filepath.Join(o.out, "town.yaml"), mustRead(o.town), 0o644); err != nil {
+		client, replayed = rs, rs.Replayed()
+		fmt.Fprintf(stderr, "resuming %s: replaying %d recorded calls first\n", o.resume, replayed)
+	}
+	cf, err := os.OpenFile(callsPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	if err != nil {
+		return err
+	}
+	defer cf.Close()
+	if o.resume == "" {
+		if err := cf.Truncate(0); err != nil {
 			return err
 		}
 	}
-	return simulate(ctx, o, record.NewRecorder(client, calls), events, stdout, stderr)
+	ef, err := os.Create(filepath.Join(o.out, "events.jsonl"))
+	if err != nil {
+		return err
+	}
+	defer ef.Close()
+	if err := os.WriteFile(filepath.Join(o.out, "town.yaml"), mustRead(o.town), 0o644); err != nil {
+		return err
+	}
+	return simulate(ctx, o, record.NewRecorderAt(client, cf, replayed), ef, stdout, stderr)
 }
 
 func replayCmd(ctx context.Context, args []string, stdout, stderr io.Writer) error {
@@ -206,7 +237,31 @@ func simulate(ctx context.Context, o options, client llm.Client, events io.Write
 	if err := s.Run(ctx); err != nil {
 		return err
 	}
+	if o.out != "" {
+		if err := writeMemories(filepath.Join(o.out, "memories.jsonl"), s); err != nil {
+			return err
+		}
+	}
 	return daylog.Write(stdout, log.All())
+}
+
+// writeMemories dumps every character's memory stream, one JSON line each,
+// so a run can be inspected ("why did Mira do that?").
+func writeMemories(path string, s *sim.Sim) error {
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	enc := json.NewEncoder(f)
+	for _, a := range s.Agents {
+		for _, m := range a.Memory.All() {
+			if err := enc.Encode(m); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func newClient(o options, tn *town.Town) (llm.Client, error) {
