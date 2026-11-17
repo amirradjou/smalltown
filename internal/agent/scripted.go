@@ -116,8 +116,8 @@ func scriptedDigest(t *town.Town, log string) string {
 		if most := talks[pairs[0]]; most > 1 {
 			parts = append(parts, fmt.Sprintf("%d %s around town; %s talked %d times.", n, convs, pairs[0], most))
 		} else {
-			shown := strings.Join(pairs[:min(3, len(pairs))], "; ")
-			if len(pairs) > 3 {
+			shown := strings.Join(pairs[:min(4, len(pairs))], "; ")
+			if len(pairs) > 4 {
 				shown += "; and others"
 			}
 			parts = append(parts, fmt.Sprintf("%d %s around town: %s.", n, convs, shown))

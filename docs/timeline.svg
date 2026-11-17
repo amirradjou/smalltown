@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="620" viewBox="0 0 1200 620" font-family="Inter, 'Helvetica Neue', Arial, sans-serif">
+<rect width="100%" height="100%" fill="#fbf8f3"/>
+<text x="30" y="44" font-size="24" font-weight="700" fill="#2b2622">Ashford Hollow, day 2</text>
+<text x="30" y="70" font-size="14" fill="#6b625a">seed 3, scripted mode, no model · one row per resident, coloured by where they are; dark links are conversations</text>
+<line x1="170.0" y1="106" x2="170.0" y2="340.0" stroke="#e6dfd4"/>
+<text x="170.0" y="100" font-size="12" fill="#8a8178" text-anchor="middle">04:00</text>
+<line x1="270.0" y1="106" x2="270.0" y2="340.0" stroke="#e6dfd4"/>
+<text x="270.0" y="100" font-size="12" fill="#8a8178" text-anchor="middle">06:00</text>
+<line x1="370.0" y1="106" x2="370.0" y2="340.0" stroke="#e6dfd4"/>
+<text x="370.0" y="100" font-size="12" fill="#8a8178" text-anchor="middle">08:00</text>
+<line x1="470.0" y1="106" x2="470.0" y2="340.0" stroke="#e6dfd4"/>
+<text x="470.0" y="100" font-size="12" fill="#8a8178" text-anchor="middle">10:00</text>
+<line x1="570.0" y1="106" x2="570.0" y2="340.0" stroke="#e6dfd4"/>
+<text x="570.0" y="100" font-size="12" fill="#8a8178" text-anchor="middle">12:00</text>
+<line x1="670.0" y1="106" x2="670.0" y2="340.0" stroke="#e6dfd4"/>
+<text x="670.0" y="100" font-size="12" fill="#8a8178" text-anchor="middle">14:00</text>
+<line x1="770.0" y1="106" x2="770.0" y2="340.0" stroke="#e6dfd4"/>
+<text x="770.0" y="100" font-size="12" fill="#8a8178" text-anchor="middle">16:00</text>
+<line x1="870.0" y1="106" x2="870.0" y2="340.0" stroke="#e6dfd4"/>
+<text x="870.0" y="100" font-size="12" fill="#8a8178" text-anchor="middle">18:00</text>
+<line x1="970.0" y1="106" x2="970.0" y2="340.0" stroke="#e6dfd4"/>
+<text x="970.0" y="100" font-size="12" fill="#8a8178" text-anchor="middle">20:00</text>
+<line x1="1070.0" y1="106" x2="1070.0" y2="340.0" stroke="#e6dfd4"/>
+<text x="1070.0" y="100" font-size="12" fill="#8a8178" text-anchor="middle">22:00</text>
+<line x1="1170.0" y1="106" x2="1170.0" y2="340.0" stroke="#e6dfd4"/>
+<text x="1170.0" y="100" font-size="12" fill="#8a8178" text-anchor="middle">00:00</text>
+<text x="156" y="138.0" font-size="15" fill="#2b2622" text-anchor="end">Mira Okafor</text>
+<line x1="170" y1="133.0" x2="1170" y2="133.0" stroke="#d8d0c4" stroke-dasharray="2 4"/>
+<rect x="296.0" y="120.0" width="23.0" height="26" rx="4" fill="#cfc6b8"><title>Mira&#39;s flat 06:30–07:00</title></rect>
+<rect x="321.0" y="120.0" width="248.0" height="26" rx="4" fill="#d9822b"><title>the Kettle café 07:00–12:00</title></rect>
+<rect x="571.0" y="120.0" width="48.0" height="26" rx="4" fill="#c9a227"><title>Berg&#39;s bakery 12:00–13:00</title></rect>
+<rect x="621.0" y="120.0" width="223.0" height="26" rx="4" fill="#d9822b"><title>the Kettle café 13:00–17:30</title></rect>
+<rect x="846.0" y="120.0" width="48.0" height="26" rx="4" fill="#9b7cc4"><title>the stone bridge 17:30–18:30</title></rect>
+<rect x="896.0" y="120.0" width="223.0" height="26" rx="4" fill="#cfc6b8"><title>Mira&#39;s flat 18:30–23:00</title></rect>
+<text x="156" y="184.0" font-size="15" fill="#2b2622" text-anchor="end">Tomas Berg</text>
+<line x1="170" y1="179.0" x2="1170" y2="179.0" stroke="#d8d0c4" stroke-dasharray="2 4"/>
+<rect x="196.0" y="166.0" width="23.0" height="26" rx="4" fill="#cfc6b8"><title>the Berg house 04:30–05:00</title></rect>
+<rect x="221.0" y="166.0" width="373.0" height="26" rx="4" fill="#c9a227"><title>Berg&#39;s bakery 05:00–12:30</title></rect>
+<rect x="596.0" y="166.0" width="48.0" height="26" rx="4" fill="#7bb661"><title>the riverside park 12:30–13:30</title></rect>
+<rect x="646.0" y="166.0" width="173.0" height="26" rx="4" fill="#c9a227"><title>Berg&#39;s bakery 13:30–17:00</title></rect>
+<rect x="821.0" y="166.0" width="48.0" height="26" rx="4" fill="#4a8fc4"><title>the general store 17:00–18:00</title></rect>
+<rect x="871.0" y="166.0" width="148.0" height="26" rx="4" fill="#cfc6b8"><title>the Berg house 18:00–21:00</title></rect>
+<text x="156" y="230.0" font-size="15" fill="#2b2622" text-anchor="end">Priya Nair</text>
+<line x1="170" y1="225.0" x2="1170" y2="225.0" stroke="#d8d0c4" stroke-dasharray="2 4"/>
+<rect x="321.0" y="212.0" width="23.0" height="26" rx="4" fill="#cfc6b8"><title>Priya&#39;s rented room 07:00–07:30</title></rect>
+<rect x="346.0" y="212.0" width="273.0" height="26" rx="4" fill="#5bab8a"><title>the clinic 07:30–13:00</title></rect>
+<rect x="621.0" y="212.0" width="48.0" height="26" rx="4" fill="#c9a227"><title>Berg&#39;s bakery 13:00–14:00</title></rect>
+<rect x="671.0" y="212.0" width="98.0" height="26" rx="4" fill="#5bab8a"><title>the clinic 14:00–16:00</title></rect>
+<rect x="771.0" y="212.0" width="48.0" height="26" rx="4" fill="#7bb661"><title>the riverside park 16:00–17:00</title></rect>
+<rect x="821.0" y="212.0" width="323.0" height="26" rx="4" fill="#cfc6b8"><title>Priya&#39;s rented room 17:00–23:30</title></rect>
+<text x="156" y="276.0" font-size="15" fill="#2b2622" text-anchor="end">Eli Marsh</text>
+<line x1="170" y1="271.0" x2="1170" y2="271.0" stroke="#d8d0c4" stroke-dasharray="2 4"/>
+<rect x="321.0" y="258.0" width="23.0" height="26" rx="4" fill="#cfc6b8"><title>the Marsh house 07:00–07:30</title></rect>
+<rect x="346.0" y="258.0" width="223.0" height="26" rx="4" fill="#4a8fc4"><title>the general store 07:30–12:00</title></rect>
+<rect x="571.0" y="258.0" width="48.0" height="26" rx="4" fill="#d9822b"><title>the Kettle café 12:00–13:00</title></rect>
+<rect x="621.0" y="258.0" width="173.0" height="26" rx="4" fill="#4a8fc4"><title>the general store 13:00–16:30</title></rect>
+<rect x="796.0" y="258.0" width="48.0" height="26" rx="4" fill="#7bb661"><title>the riverside park 16:30–17:30</title></rect>
+<rect x="846.0" y="258.0" width="273.0" height="26" rx="4" fill="#cfc6b8"><title>the Marsh house 17:30–23:00</title></rect>
+<text x="156" y="322.0" font-size="15" fill="#2b2622" text-anchor="end">June Castellanos</text>
+<line x1="170" y1="317.0" x2="1170" y2="317.0" stroke="#d8d0c4" stroke-dasharray="2 4"/>
+<rect x="246.0" y="304.0" width="23.0" height="26" rx="4" fill="#cfc6b8"><title>June&#39;s cottage 05:30–06:00</title></rect>
+<rect x="271.0" y="304.0" width="298.0" height="26" rx="4" fill="#7bb661"><title>the riverside park 06:00–12:00</title></rect>
+<rect x="571.0" y="304.0" width="48.0" height="26" rx="4" fill="#d9822b"><title>the Kettle café 12:00–13:00</title></rect>
+<rect x="621.0" y="304.0" width="173.0" height="26" rx="4" fill="#7bb661"><title>the riverside park 13:00–16:30</title></rect>
+<rect x="796.0" y="304.0" width="48.0" height="26" rx="4" fill="#9b7cc4"><title>the stone bridge 16:30–17:30</title></rect>
+<rect x="846.0" y="304.0" width="198.0" height="26" rx="4" fill="#cfc6b8"><title>June&#39;s cottage 17:30–21:30</title></rect>
+<line x1="570.0" y1="110" x2="570.0" y2="338.0" stroke="#b3403a" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="576.0" y="86" font-size="13" font-weight="600" fill="#b3403a">12:00 A barge runs aground.</text>
+<line x1="576.0" y1="271.0" x2="576.0" y2="317.0" stroke="#2b2622" stroke-width="2"/>
+<circle cx="576.0" cy="271.0" r="4.5" fill="#2b2622"/><circle cx="576.0" cy="317.0" r="4.5" fill="#2b2622"/>
+<line x1="576.0" y1="133.0" x2="576.0" y2="179.0" stroke="#2b2622" stroke-width="2"/>
+<circle cx="576.0" cy="133.0" r="4.5" fill="#2b2622"/><circle cx="576.0" cy="179.0" r="4.5" fill="#2b2622"/>
+<line x1="776.0" y1="317.0" x2="776.0" y2="225.0" stroke="#2b2622" stroke-width="2"/>
+<circle cx="776.0" cy="317.0" r="4.5" fill="#2b2622"/><circle cx="776.0" cy="225.0" r="4.5" fill="#2b2622"/>
+<line x1="801.0" y1="271.0" x2="801.0" y2="225.0" stroke="#2b2622" stroke-width="2"/>
+<circle cx="801.0" cy="271.0" r="4.5" fill="#2b2622"/><circle cx="801.0" cy="225.0" r="4.5" fill="#2b2622"/>
+<rect x="170.0" y="368.0" width="14" height="14" rx="3" fill="#d9822b"/><text x="190.0" y="380.0" font-size="13" fill="#4a433d">the Kettle café</text>
+<rect x="315.2" y="368.0" width="14" height="14" rx="3" fill="#c9a227"/><text x="335.2" y="380.0" font-size="13" fill="#4a433d">Berg&#39;s bakery</text>
+<rect x="438.8" y="368.0" width="14" height="14" rx="3" fill="#4a8fc4"/><text x="458.8" y="380.0" font-size="13" fill="#4a433d">the general store</text>
+<rect x="591.2" y="368.0" width="14" height="14" rx="3" fill="#5bab8a"/><text x="611.2" y="380.0" font-size="13" fill="#4a433d">the clinic</text>
+<rect x="693.2" y="368.0" width="14" height="14" rx="3" fill="#7bb661"/><text x="713.2" y="380.0" font-size="13" fill="#4a433d">the riverside park</text>
+<rect x="852.8" y="368.0" width="14" height="14" rx="3" fill="#9b7cc4"/><text x="872.8" y="380.0" font-size="13" fill="#4a433d">the stone bridge</text>
+<rect x="998.0" y="368.0" width="14" height="14" rx="3" fill="#cfc6b8"/><text x="1018.0" y="380.0" font-size="13" fill="#4a433d">at home</text>
+<text x="30" y="418.0" font-size="14" font-weight="700" fill="#2b2622">Overheard</text>
+<text x="30" y="442.0" font-size="14" fill="#4a433d">12:00  June Castellanos: “Morning, Eli.”</text>
+<text x="30" y="464.0" font-size="14" fill="#4a433d">12:00  Eli Marsh: “I keep meaning to ask you something.”</text>
+<text x="30" y="486.0" font-size="14" fill="#4a433d">12:00  June Castellanos: “Say hello to everyone for me.”</text>
+<text x="30" y="508.0" font-size="14" fill="#4a433d">12:00  Eli Marsh: “Say hello to everyone for me.”</text>
+<text x="30" y="548.0" font-size="14" font-weight="700" fill="#2b2622">Digest for the day</text>
+<text x="30" y="572.0" font-size="14" fill="#4a433d">The talk of the day: A barge runs aground. 4 conversations around town: Eli Marsh and June Castellanos; Eli Marsh and</text>
+<text x="30" y="594.0" font-size="14" fill="#4a433d">Priya Nair; June Castellanos and Priya Nair; Mira Okafor and Tomas Berg.</text>
+</svg>
