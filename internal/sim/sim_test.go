@@ -147,3 +147,29 @@ func TestNothingNewMeansNoCall(t *testing.T) {
 		t.Fatalf("decide calls = %d", decides)
 	}
 }
+
+func TestEveryDayEndsWithADigest(t *testing.T) {
+	tn := loadTown(t)
+	log := event.New(nil)
+	s := New(tn, agent.NewScripted(tn, 3), embed.NewHash(0), log, Config{Days: 2, Seed: 3})
+	if err := s.Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	var digests []event.Event
+	for _, e := range log.All() {
+		if e.Kind == event.KindDigest {
+			digests = append(digests, e)
+		}
+	}
+	if len(digests) != 2 {
+		t.Fatalf("digests = %d, want one per day", len(digests))
+	}
+	for i, d := range digests {
+		if d.Time.Day() != i+1 || d.Text == "" {
+			t.Fatalf("digest %d = %+v", i, d)
+		}
+	}
+	if all := log.All(); all[len(all)-1].Kind != event.KindDigest {
+		t.Fatal("the digest should be the day's last event")
+	}
+}

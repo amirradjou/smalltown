@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"regexp"
+	"sort"
 	"strings"
 
 	"github.com/amirradjou/smalltown/internal/clock"
@@ -52,13 +53,91 @@ func NewScripted(t *town.Town, seed uint64) *fake.Client {
 		}
 		return map[string]any{"scores": scores}, nil
 	}
+	f.Handlers["digest"] = func(req llm.Request, _ *rand.Rand) (any, error) {
+		return map[string]any{"digest": scriptedDigest(t, req.Messages[0].Text)}, nil
+	}
 	return f
 }
 
 var (
-	whoRe  = regexp.MustCompile(`You are ([^.\n]+)\.`)
-	itemRe = regexp.MustCompile(`^\d+\. (.*)$`)
+	whoRe   = regexp.MustCompile(`You are ([^.\n]+)\.`)
+	itemRe  = regexp.MustCompile(`^\d+\. (.*)$`)
+	sayRe   = regexp.MustCompile(`^(\d\d:\d\d)(?: @\S+)? (.+?) → (.+?): "`)
+	worldRe = regexp.MustCompile(`\[world\] (.*)$`)
 )
+
+// scriptedDigest counts the day instead of reading it: how many
+// conversations, the pair who talked most, any world events, and who kept to
+// themselves.
+func scriptedDigest(t *town.Town, log string) string {
+	talks := map[string]int{} // "A and B" -> conversations
+	seen := map[string]bool{} // time + pair, one per conversation
+	spoke := map[string]bool{}
+	var world []string
+	for _, line := range strings.Split(log, "\n") {
+		if m := sayRe.FindStringSubmatch(line); m != nil {
+			a, b := m[2], m[3]
+			if b < a {
+				a, b = b, a
+			}
+			pair := a + " and " + b
+			if !seen[m[1]+pair] {
+				seen[m[1]+pair] = true
+				talks[pair]++
+			}
+			spoke[a], spoke[b] = true, true
+		} else if m := worldRe.FindStringSubmatch(line); m != nil {
+			world = append(world, strings.TrimSuffix(m[1], "."))
+		}
+	}
+	var parts []string
+	if len(world) > 0 {
+		parts = append(parts, "The talk of the day: "+strings.Join(world, "; ")+".")
+	}
+	n := len(seen)
+	switch n {
+	case 0:
+		parts = append(parts, "Nobody stopped to talk; everyone kept to their routine.")
+	default:
+		pairs := make([]string, 0, len(talks))
+		for pair := range talks {
+			pairs = append(pairs, pair)
+		}
+		sort.Slice(pairs, func(i, j int) bool {
+			if talks[pairs[i]] != talks[pairs[j]] {
+				return talks[pairs[i]] > talks[pairs[j]]
+			}
+			return pairs[i] < pairs[j]
+		})
+		convs := "conversation"
+		if n > 1 {
+			convs = "conversations"
+		}
+		if most := talks[pairs[0]]; most > 1 {
+			parts = append(parts, fmt.Sprintf("%d %s around town; %s talked %d times.", n, convs, pairs[0], most))
+		} else {
+			shown := strings.Join(pairs[:min(3, len(pairs))], "; ")
+			if len(pairs) > 3 {
+				shown += "; and others"
+			}
+			parts = append(parts, fmt.Sprintf("%d %s around town: %s.", n, convs, shown))
+		}
+	}
+	var quiet []string
+	for _, c := range t.Characters {
+		if !spoke[c.Name] {
+			quiet = append(quiet, c.Name)
+		}
+	}
+	if len(quiet) > 0 && n > 0 {
+		verb := " was"
+		if len(quiet) > 1 {
+			verb = " were"
+		}
+		parts = append(parts, joinNames(quiet)+verb+" not seen talking to anyone.")
+	}
+	return strings.Join(parts, " ")
+}
 
 func whoIs(req llm.Request) string {
 	if m := whoRe.FindStringSubmatch(req.System); m != nil {
@@ -156,4 +235,12 @@ func keywordImportance(text string) int {
 		}
 	}
 	return min(score, 10)
+}
+
+// joinNames writes "A", "A and B" or "A, B and C".
+func joinNames(names []string) string {
+	if len(names) < 2 {
+		return strings.Join(names, "")
+	}
+	return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
 }

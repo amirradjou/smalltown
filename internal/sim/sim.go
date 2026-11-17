@@ -43,6 +43,7 @@ type Sim struct {
 	Now    clock.Time
 
 	cfg    Config
+	client llm.Client
 	rng    *rand.Rand
 	byName map[string]*agent.Agent
 	cursor map[string]int // per-agent: last event seq they have perceived
@@ -68,6 +69,7 @@ func New(t *town.Town, client llm.Client, e embed.Embedder, log *event.Log, cfg 
 		Town:   t,
 		Log:    log,
 		cfg:    cfg,
+		client: client,
 		rng:    rand.New(rand.NewPCG(cfg.Seed, 0x5ea11)),
 		byName: map[string]*agent.Agent{},
 		cursor: map[string]int{},
@@ -119,10 +121,36 @@ func (s *Sim) Step(ctx context.Context) error {
 		}
 	}
 	s.Now = now.Add(s.cfg.TickMinutes)
-	if s.Now.Day() != now.Day() && s.cfg.OnDayEnd != nil {
-		s.cfg.OnDayEnd(now.Day())
+	if s.Now.Day() != now.Day() {
+		if err := s.digest(ctx, now); err != nil {
+			return err
+		}
+		if s.cfg.OnDayEnd != nil {
+			s.cfg.OnDayEnd(now.Day())
+		}
 	}
 	return nil
+}
+
+// digest closes a day with the narrator's summary of it, logged as a digest
+// event at the day's last tick. Plans and moves are left out of the prompt:
+// they are routine and would crowd out what people said and did.
+func (s *Sim) digest(ctx context.Context, now clock.Time) error {
+	var lines []string
+	for _, e := range s.Log.All() {
+		if e.Time.Day() != now.Day() {
+			continue
+		}
+		switch e.Kind {
+		case event.KindSay, event.KindWorld, event.KindDo:
+			lines = append(lines, e.String())
+		}
+	}
+	text, err := agent.Digest(ctx, s.client, agent.Prefix(s.Town), now.Day(), lines)
+	if err != nil {
+		return err
+	}
+	return s.emit(event.Event{Time: now, Kind: event.KindDigest, Text: text})
 }
 
 // wakeAndSleep handles the transitions in and out of the waking day: a
