@@ -5,6 +5,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -113,6 +114,9 @@ func runCmd(ctx context.Context, args []string, stdout, stderr io.Writer) error 
 		if _, err := os.Stat(filepath.Join(o.resume, "town.yaml")); err == nil && !isSet(fs, "town") {
 			o.town = filepath.Join(o.resume, "town.yaml")
 		}
+		if err := applyRunConfig(fs, &o, o.resume, true); err != nil {
+			return err
+		}
 	}
 	tn, err := town.Load(o.town)
 	if err != nil {
@@ -130,30 +134,37 @@ func runCmd(ctx context.Context, args []string, stdout, stderr io.Writer) error 
 		return err
 	}
 	callsPath := filepath.Join(o.out, "calls.jsonl")
-	replayed := 0
+	var prior []byte
 	if o.resume != "" {
-		prior, err := os.Open(callsPath)
-		if err != nil {
+		if prior, err = os.ReadFile(callsPath); err != nil {
 			return fmt.Errorf("resume: %w", err)
 		}
-		rs, err := record.NewResumer(prior, client)
-		prior.Close()
-		if err != nil {
-			return err
-		}
-		client, replayed = rs, rs.Replayed()
-		fmt.Fprintf(stderr, "resuming %s: replaying %d recorded calls first\n", o.resume, replayed)
 	}
-	cf, err := os.OpenFile(callsPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	mode := os.O_CREATE | os.O_WRONLY | os.O_TRUNC
+	if o.resume != "" {
+		mode = os.O_CREATE | os.O_WRONLY | os.O_APPEND
+	}
+	cf, err := os.OpenFile(callsPath, mode, 0o644)
 	if err != nil {
 		return err
 	}
 	defer cf.Close()
-	if o.resume == "" {
-		if err := cf.Truncate(0); err != nil {
+
+	// Only live calls are recorded. The resumer sits outside the recorder so
+	// the calls it answers from the old recording are not appended a second
+	// time; a doubled recording leaves calls that a later replay never asks
+	// for, and a later resume would wait for them before going live.
+	var c llm.Client = record.NewRecorder(client, cf)
+	if o.resume != "" {
+		rs, err := record.NewResumer(bytes.NewReader(prior), nil)
+		if err != nil {
 			return err
 		}
+		rs.Live = record.NewRecorderAt(client, cf, rs.Replayed())
+		c = rs
+		fmt.Fprintf(stderr, "resuming %s: replaying %d recorded calls first\n", o.resume, rs.Replayed())
 	}
+
 	ef, err := os.Create(filepath.Join(o.out, "events.jsonl"))
 	if err != nil {
 		return err
@@ -162,7 +173,10 @@ func runCmd(ctx context.Context, args []string, stdout, stderr io.Writer) error 
 	if err := os.WriteFile(filepath.Join(o.out, "town.yaml"), mustRead(o.town), 0o644); err != nil {
 		return err
 	}
-	return simulate(ctx, o, record.NewRecorderAt(client, cf, replayed), ef, stdout, stderr)
+	if err := simulate(ctx, o, c, ef, stdout, stderr); err != nil {
+		return err
+	}
+	return writeRunConfig(o.out, o)
 }
 
 func replayCmd(ctx context.Context, args []string, stdout, stderr io.Writer) error {
@@ -188,11 +202,84 @@ func replayCmd(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	if _, err := os.Stat(filepath.Join(dir, "town.yaml")); err == nil && !isSet(fs, "town") {
 		o.town = filepath.Join(dir, "town.yaml")
 	}
+	if err := applyRunConfig(fs, &o, dir, false); err != nil {
+		return err
+	}
 	if err := simulate(ctx, o, rp, nil, stdout, stderr); err != nil {
 		return err
 	}
 	if n := rp.Remaining(); n > 0 {
 		fmt.Fprintf(stderr, "warning: %d recorded calls were not replayed (flags differ from the original run?)\n", n)
+	}
+	return nil
+}
+
+// runConfig is saved as run.json next to a recording. It holds the flags that
+// change which model calls the simulation makes, so replay and resume can
+// rebuild the same requests without the user repeating them.
+type runConfig struct {
+	Seed   uint64   `json:"seed"`
+	Days   int      `json:"days"`
+	Tick   int      `json:"tick_minutes"`
+	Lines  int      `json:"max_lines"`
+	Events []string `json:"events,omitempty"`
+	Model  string   `json:"model"`
+}
+
+func writeRunConfig(dir string, o options) error {
+	b, err := json.MarshalIndent(runConfig{Seed: o.seed, Days: o.days, Tick: o.tick, Lines: o.lines, Events: o.events, Model: o.model}, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, "run.json"), append(b, '\n'), 0o644)
+}
+
+// applyRunConfig fills unset flags from dir/run.json. A flag that is set and
+// contradicts the recording is an error: the replay would diverge. On resume,
+// --days is the new total and may only grow; on replay it defaults to the
+// recorded days.
+func applyRunConfig(fs *flag.FlagSet, o *options, dir string, resume bool) error {
+	b, err := os.ReadFile(filepath.Join(dir, "run.json"))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil // a recording from before run.json existed: flags as given
+	} else if err != nil {
+		return err
+	}
+	var rc runConfig
+	if err := json.Unmarshal(b, &rc); err != nil {
+		return fmt.Errorf("%s: %w", filepath.Join(dir, "run.json"), err)
+	}
+	conflict := func(name string, got, want any) error {
+		return fmt.Errorf("--%s %v differs from the recorded run (%v); drop the flag to use the recorded value", name, got, want)
+	}
+	if !isSet(fs, "seed") {
+		o.seed = rc.Seed
+	} else if o.seed != rc.Seed {
+		return conflict("seed", o.seed, rc.Seed)
+	}
+	if !isSet(fs, "tick") {
+		o.tick = rc.Tick
+	} else if o.tick != rc.Tick {
+		return conflict("tick", o.tick, rc.Tick)
+	}
+	if !isSet(fs, "lines") {
+		o.lines = rc.Lines
+	} else if o.lines != rc.Lines {
+		return conflict("lines", o.lines, rc.Lines)
+	}
+	if !isSet(fs, "event") {
+		o.events = rc.Events
+	} else if strings.Join(o.events, "\n") != strings.Join(rc.Events, "\n") {
+		return conflict("event", o.events.String(), strings.Join(rc.Events, "; "))
+	}
+	if !isSet(fs, "model") && rc.Model != "" {
+		o.model = rc.Model
+	}
+	switch {
+	case !resume && !isSet(fs, "days"):
+		o.days = rc.Days
+	case resume && o.days < rc.Days:
+		return fmt.Errorf("--days %d is shorter than the recorded run (%d days); resume continues it", o.days, rc.Days)
 	}
 	return nil
 }
