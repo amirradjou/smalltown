@@ -38,3 +38,7 @@ bin/
 
 # simulation output
 runs/
+
+# Local-only agent notes and settings
+CLAUDE.md
+.claude/
