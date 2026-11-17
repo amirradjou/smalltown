@@ -1,74 +1,89 @@
 # smalltown
 
-A small simulated town of LLM-driven characters who have memories, daily routines,
-relationships and goals. You don't write the stories — you watch them emerge, nudge
-events, and replay the good ones from a seed.
+A small town of five characters who plan their days, walk between places, talk to each
+other and remember what happened. Each character's choices come from a language model
+(or a scripted stand-in), and every run can be replayed exactly from its recording.
 
-## What it is
+![One simulated day in Ashford Hollow: a row per resident coloured by where they are, conversation links, a barge running aground at noon, an overheard exchange and the day's digest](docs/timeline.png)
 
-- A 2D map (a few streets, a café, a bakery, a park, homes) rendered in the browser or a
-  terminal UI.
-- 15–25 characters. Each has a short biography, a memory stream, a daily plan, and
-  opinions about the others.
-- A simulation clock drives everything: characters wake, plan their day, move around, run
-  into each other, talk, remember what happened, and revise their plans.
-- The "director" (you) can inject events — *the bakery burns down*, *a stranger arrives*,
-  *it rains for a week* — and watch how the town reacts.
-- Every run is deterministic from a seed plus the recorded model responses, so a story
-  worth keeping can be replayed exactly and shared.
+*Day 2 of a run in scripted mode (no model), seed 3, with one event added by hand: a
+barge runs aground at noon. Drawn from the run's own event log with `make picture`.*
 
-Inspiration: the *Generative Agents* ("Smallville") paper, rebuilt as something cheap
-enough to leave running for days.
+## Try it
 
-## Why build it
+You need Go 1.26. No model or API key is needed for the default scripted mode.
 
-Because emergent drama you didn't script is fun to watch, and because it forces every
-hard problem in agent engineering at once: memory retrieval, keeping many agents cheap,
-shared context that must cache well, and deterministic replay of non-deterministic actors.
-
-## How it works (planned)
-
-```
-clock tick ──► for each character:
-                 perceive (who/what is nearby)
-                 retrieve memories (recency × importance × relevance)
-                 decide (continue plan | react | converse)  ──► Claude, strict tool schema
-                 act (move / talk / do)
-                 remember (write memory, score importance)
-               ──► world state + event log ──► renderer / replay file
+```sh
+git clone https://github.com/amirradjou/smalltown
+cd smalltown
+make build
+./bin/smalltown run --seed 3 --days 2 --event "2 12:00 @bridge A barge runs aground." --out runs/demo
 ```
 
-- **Memory**: each character keeps an append-only memory stream; retrieval scores by
-  recency, importance (model-rated once at write time) and relevance (embeddings).
-  Periodic "reflection" turns compress memories into higher-level beliefs.
-- **Conversations**: two characters within range may talk; a conversation is one
-  multi-turn exchange with both memories in context, bounded by a token budget.
-- **Cost control**: shared town lore and character sheets sit in a cached prompt prefix;
-  routine decisions use a small model, dramatic moments use a large one; token spend per
-  simulated day is a first-class metric on the dashboard.
-- **Determinism**: the sim is seeded; model calls are recorded to a run file and replayed
-  from it, so a replay never calls the model.
+That prints two simulated days and saves the run in `runs/demo`. Around noon on day 2:
 
-## Planned stack
+```
+12:00 @bridge [world] A barge runs aground.
+12:00 @cafe June Castellanos → Eli Marsh: "Morning, Eli."
+    12:00 @cafe Eli Marsh → June Castellanos: "I keep meaning to ask you something."
+    ...
+12:00 @bakery Tomas Berg → Mira Okafor: "Morning, Mira."
+    12:00 @bakery Mira Okafor → Tomas Berg: "Did you hear about the bridge?"
+```
 
-Go for the simulation core and server (goroutine per character, event log as source of
-truth), a small web front end for the map and timeline, SQLite for memory streams,
-embeddings for retrieval. Model access through one small interface so backends can swap.
+Replay it without calling any model, or continue it for more days:
 
-## Milestones
+```sh
+./bin/smalltown replay runs/demo
+./bin/smalltown run --days 3 --resume runs/demo
+```
 
-- **v0** — 5 characters, no map, text-only day log. Memories and daily plans work.
-- **v1** — map + movement + conversations; director events; run recording and replay.
-- **v2** — reflections, relationships that change, a "story digest" written at day's end.
-- **v3** — leave it running for a week; publish the best week as a replay.
+## With a real model
 
-## Open questions
+The scripted mode answers with fixed rules and stock lines, so the dialogue is flat. For
+real dialogue, run a local model with [Ollama](https://ollama.com):
 
-- How much of a character's day can be scripted by a cheap planner without the town
-  feeling robotic?
-- What's the smallest memory model that still produces coherent grudges and friendships?
-- Metric for "interesting": novelty of daily digests? number of cross-character callbacks?
+```sh
+ollama pull qwen2.5:3b
+./bin/smalltown run --model ollama --days 1 --tick 60 --out runs/local
+```
 
-## Status
+On a laptop CPU this takes a while: each call takes many seconds and a day is a few
+dozen calls. `--model claude` uses the Anthropic API with `ANTHROPIC_API_KEY` set; that backend
+has unit tests but has not yet been run against the live API.
 
-Idea stage — nothing runs yet.
+## What happens in a run
+
+Each character wakes up and plans the day as a few blocks (where to be, what to do).
+Every 30 simulated minutes they follow the plan, notice who else is there and what
+changed, and decide whether to keep going, do something else or start a conversation. What they see and say goes into their memory, rated for importance;
+later prompts pull in the memories that are recent, important and relevant. At the end of
+each day a narrator writes a short digest.
+
+Everything that happens is written to an event log, and every model call is recorded with
+its answer. Replaying looks each call up in the recording instead of asking the model, so a
+replay prints the same story for free.
+
+A run directory holds:
+
+| File | What it is |
+|------|------------|
+| `events.jsonl` | every event, in order |
+| `calls.jsonl` | every model call and its answer |
+| `memories.jsonl` | each character's memories at the end |
+| `run.json`, `town.yaml` | the settings and the town, so replay needs no flags |
+
+The town is `towns/default.yaml`: five residents of Ashford Hollow with jobs, routines,
+histories and opinions of each other. Copy it and pass `--town` to make your own.
+
+More detail on flags, backends, the run format and how the pieces fit is in
+[docs/GUIDE.md](docs/GUIDE.md).
+
+## Development
+
+```sh
+make test   # go test ./...
+make lint   # gofmt + go vet
+```
+
+MIT licence.

@@ -1,0 +1,133 @@
+name: Ashford Hollow
+lore: >
+  Ashford Hollow is a river town of a few hundred people, two hours from anywhere.
+  One main street runs from the old stone bridge to the park; everyone shops at
+  the same store, drinks at the same café and buys bread from the same bakery.
+  News travels faster than the post. The clinic reopened this spring after three
+  years without a doctor.
+
+locations:
+  - id: cafe
+    name: the Kettle café
+    description: Six tables, a wood stove, the town's only espresso machine. Mira's domain.
+  - id: bakery
+    name: Berg's bakery
+    description: Opens before dawn; the smell reaches the bridge. Tomas works alone.
+  - id: store
+    name: the general store
+    description: Groceries, hardware, a bulletin board and Eli behind the counter.
+  - id: clinic
+    name: the clinic
+    description: Two rooms above the pharmacy, recently reopened.
+  - id: park
+    name: the riverside park
+    description: Benches along the water, an old bandstand, the path June walks every day.
+  - id: bridge
+    name: the stone bridge
+    description: Where people stop to look at the river and be seen.
+  - id: mira_home
+    name: Mira's flat
+    description: Above the café.
+  - id: tomas_home
+    name: the Berg house
+    description: A tidy house behind the bakery, too big for one person now.
+  - id: priya_home
+    name: Priya's rented room
+    description: A furnished room above the store, boxes still unpacked.
+  - id: eli_home
+    name: the Marsh house
+    description: At the edge of town, with a weather station on the roof.
+  - id: june_home
+    name: June's cottage
+    description: Next to the park, garden full of tomatoes.
+
+characters:
+  - name: Mira Okafor
+    age: 34
+    occupation: owner of the Kettle café
+    home: mira_home
+    work: cafe
+    wake: "06:30"
+    sleep: "23:00"
+    traits: [warm, nosy, keeps a mental ledger of favours, quick to laugh]
+    bio: >
+      Grew up in Ashford Hollow, left for the city at eighteen, came back at thirty
+      when her mother got sick and took over the café. She knows everyone's order
+      and most of their business. She is thinking about extending the café into
+      the empty shop next door but hasn't told anyone.
+    relationships:
+      Tomas Berg: buys his bread every morning; they bicker about the price and respect each other
+      Eli Marsh: went to school together; she thinks he talks too much and trusts him anyway
+      June Castellanos: her old teacher; still a little afraid of her
+      Priya Nair: the new doctor; Mira is curious and determined to find out her story
+
+  - name: Tomas Berg
+    age: 58
+    occupation: baker
+    home: tomas_home
+    work: bakery
+    wake: "04:30"
+    sleep: "21:00"
+    traits: [gruff, precise, loyal, privately sentimental]
+    bio: >
+      Third-generation baker. Widowed two years ago and has not been the same
+      since; works longer hours to fill the house's silence. Writes poems in a
+      notebook he keeps under the till and would rather die than have anyone read
+      them. Lent Eli money last winter and has not seen it back.
+    relationships:
+      Mira Okafor: his best customer and the only person who teases him; he lets her
+      Eli Marsh: owes him money; Tomas is too proud to ask and it is souring things
+      June Castellanos: old friends; she was close to his late wife
+
+  - name: Priya Nair
+    age: 27
+    occupation: doctor at the clinic
+    home: priya_home
+    work: clinic
+    wake: "07:00"
+    sleep: "23:30"
+    traits: [curious, overworked, homesick, blunt]
+    bio: >
+      Arrived three weeks ago on a rural placement she took mostly to pay off
+      loans. Knows nobody. Eats every meal at the café because her room has no
+      kitchen. Has already noticed that half the town has never seen a doctor
+      and is quietly overwhelmed. Misses her sister.
+    relationships:
+      Mira Okafor: feeds her; the closest thing to a friend she has here
+
+  - name: Eli Marsh
+    age: 41
+    occupation: general store owner
+    home: eli_home
+    work: store
+    wake: "07:00"
+    sleep: "23:00"
+    traits: [talkative, generous, anxious about money, amateur meteorologist]
+    bio: >
+      Inherited the store and its debts. Runs a weather station on his roof and
+      forecasts for the whole town, usually wrong. Owes Tomas money and avoids the
+      bakery because of it, which everyone has noticed. Would give you the shirt
+      off his back and then worry about it all night.
+    relationships:
+      Tomas Berg: owes him money; ashamed, avoids him, wants to make it right
+      Mira Okafor: oldest friend; tells her everything, including things he shouldn't
+      June Castellanos: she taught him; he still calls her Mrs Castellanos
+
+  - name: June Castellanos
+    age: 71
+    occupation: retired schoolteacher
+    home: june_home
+    work: park
+    wake: "05:30"
+    sleep: "21:30"
+    traits: [sharp, opinionated, kind underneath, lonely]
+    bio: >
+      Taught at the primary school for forty years; taught Mira, Eli and most of
+      their parents. Walks the park every morning and afternoon and considers it
+      her duty to know what is going on. Has been having dizzy spells and has
+      told no one. Suspicious of the new doctor on principle.
+    relationships:
+      Mira Okafor: former pupil; proud of her and would never say so
+      Eli Marsh: former pupil; worries about him
+      Tomas Berg: old friend; she checks on him more than he knows
+      Priya Nair: the new doctor; June hasn't decided about her
