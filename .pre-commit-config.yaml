@@ -10,7 +10,6 @@ repos:
       - id: check-added-large-files
       - id: check-merge-conflict
       - id: detect-private-key
-# Language-specific hooks are appended by /new-project (ruff, prettier, gofmt, rustfmt…)
   - repo: https://github.com/dnephin/pre-commit-golang
     rev: v0.5.1
     hooks:
