@@ -48,7 +48,14 @@ type Sim struct {
 	byName map[string]*agent.Agent
 	cursor map[string]int // per-agent: last event seq they have perceived
 	awake  map[string]bool
+	world  []event.Event           // world events so far, in order
+	heard  map[string]map[int]bool // per-agent: world events (by seq) already perceived
 }
+
+// EventLinger is how long a world event at a place stays noticeable there:
+// someone who arrives within this many minutes still learns what happened.
+// Town-wide events (no place) reach everyone once, however late.
+const EventLinger = 6 * 60
 
 // New builds a simulation of t with every character asleep at home.
 func New(t *town.Town, client llm.Client, e embed.Embedder, log *event.Log, cfg Config) *Sim {
@@ -74,6 +81,7 @@ func New(t *town.Town, client llm.Client, e embed.Embedder, log *event.Log, cfg 
 		byName: map[string]*agent.Agent{},
 		cursor: map[string]int{},
 		awake:  map[string]bool{},
+		heard:  map[string]map[int]bool{},
 	}
 	prefix := agent.Prefix(t)
 	for _, c := range t.Characters {
@@ -224,7 +232,7 @@ func (s *Sim) act(ctx context.Context, now clock.Time) error {
 		if !s.awake[a.Name()] || busy[a.Name()] {
 			continue
 		}
-		p := s.perception(a)
+		p := s.perception(a, now)
 		if !a.Perceive(now, p) {
 			continue
 		}
@@ -270,9 +278,9 @@ func (s *Sim) act(ctx context.Context, now clock.Time) error {
 	return nil
 }
 
-// perception gathers who else is at a's location and what others have done
-// there since a last looked.
-func (s *Sim) perception(a *agent.Agent) agent.Perception {
+// perception gathers who else is at a's location, what others have done
+// there since a last looked, and world events a has not yet heard of.
+func (s *Sim) perception(a *agent.Agent, now clock.Time) agent.Perception {
 	var p agent.Perception
 	for _, b := range s.Agents {
 		if b != a && s.awake[b.Name()] && b.Location == a.Location {
@@ -285,10 +293,6 @@ func (s *Sim) perception(a *agent.Agent) agent.Perception {
 			continue
 		}
 		switch e.Kind {
-		case event.KindWorld:
-			if e.Location == "" || e.Location == a.Location {
-				p.Events = append(p.Events, e.Text)
-			}
 		case event.KindDo:
 			if e.Location == a.Location {
 				p.Events = append(p.Events, fmt.Sprintf("%s %s.", e.Actor, e.Text))
@@ -300,7 +304,39 @@ func (s *Sim) perception(a *agent.Agent) agent.Perception {
 		}
 	}
 	s.cursor[a.Name()] = s.Log.Len()
+	p.Events = append(p.Events, s.worldNews(a, now)...)
 	return p
+}
+
+// worldNews returns the world events a perceives now, each once: town-wide
+// ones whenever a is next awake, located ones while a is at that place within
+// EventLinger of the event. One that happened before this tick is told as
+// such, so a late arrival knows it is not happening right now.
+func (s *Sim) worldNews(a *agent.Agent, now clock.Time) []string {
+	heard := s.heard[a.Name()]
+	if heard == nil {
+		heard = map[int]bool{}
+		s.heard[a.Name()] = heard
+	}
+	var out []string
+	for _, e := range s.world {
+		if heard[e.Seq] {
+			continue
+		}
+		if e.Location != "" && (e.Location != a.Location || now-e.Time >= EventLinger) {
+			continue
+		}
+		heard[e.Seq] = true
+		switch {
+		case e.Time == now:
+			out = append(out, e.Text)
+		case e.Time.Day() == now.Day():
+			out = append(out, fmt.Sprintf("Earlier today, at %s: %s", e.Time.Clock(), e.Text))
+		default:
+			out = append(out, fmt.Sprintf("On day %d at %s: %s", e.Time.Day(), e.Time.Clock(), e.Text))
+		}
+	}
+	return out
 }
 
 func (s *Sim) shuffled() []*agent.Agent {
@@ -313,6 +349,9 @@ func (s *Sim) emit(e event.Event) error {
 	e, err := s.Log.Append(e)
 	if err != nil {
 		return err
+	}
+	if e.Kind == event.KindWorld {
+		s.world = append(s.world, e)
 	}
 	if s.cfg.OnEvent != nil {
 		s.cfg.OnEvent(e)

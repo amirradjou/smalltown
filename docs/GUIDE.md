@@ -73,7 +73,9 @@ recording is the same as if it had been run in one go, and it can be resumed aga
 1. **Wake and sleep.** A character who wakes plans the day as 4 to 8 blocks; one who
    falls asleep goes home.
 2. **Follow the plan.** Everyone moves to their current block's place and activity.
-3. **Director events** fire when their time comes.
+3. **Director events** fire when their time comes. One with a place stays noticeable there
+   for six hours: whoever arrives later learns it happened earlier ("Earlier today, at
+   12:00: …"). One without a place reaches everyone once, the next time they are awake.
 4. **Perceive and decide**, in an order shuffled from the seed. A character only asks the
    model when something changed (someone arrived, something happened nearby). The answer
    is continue, do something else, or talk to someone present. Two characters talk at

@@ -73,3 +73,40 @@ func TestInjectRejectsUnknownLocation(t *testing.T) {
 		t.Fatal("expected an error")
 	}
 }
+
+func TestWorldEventsLingerAtTheirPlace(t *testing.T) {
+	s := New(loadTown(t), scripted(1), embed.NewHash(0), event.New(nil), Config{})
+	mira, eli, june, tomas := s.byName["Mira Okafor"], s.byName["Eli Marsh"], s.byName["June Castellanos"], s.byName["Tomas Berg"]
+	mira.Location, eli.Location, june.Location, tomas.Location = "bridge", "cafe", "park", "bakery"
+
+	noon := clock.At(1, 12, 0)
+	s.Now = noon
+	if err := s.Inject("bridge", "A barge runs aground."); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Inject("", "Church bells ring."); err != nil {
+		t.Fatal(err)
+	}
+	news := func(a string, at clock.Time) []string { return s.perception(s.byName[a], at).Events }
+
+	if got := news("Mira Okafor", noon); len(got) != 2 || got[0] != "A barge runs aground." || got[1] != "Church bells ring." {
+		t.Fatalf("on the spot: %q", got)
+	}
+	if got := news("Mira Okafor", noon.Add(30)); len(got) != 0 {
+		t.Fatalf("heard twice: %q", got)
+	}
+	if got := news("Eli Marsh", noon); len(got) != 1 || got[0] != "Church bells ring." {
+		t.Fatalf("elsewhere: %q", got)
+	}
+	eli.Location = "bridge"
+	if got := news("Eli Marsh", noon.Add(30)); len(got) != 1 || got[0] != "Earlier today, at 12:00: A barge runs aground." {
+		t.Fatalf("late arrival: %q", got)
+	}
+	june.Location = "bridge"
+	if got := news("June Castellanos", noon.Add(EventLinger)); len(got) != 1 || got[0] != "Earlier today, at 12:00: Church bells ring." {
+		t.Fatalf("after the barge has faded: %q", got)
+	}
+	if got := news("Tomas Berg", clock.At(2, 7, 0)); len(got) != 1 || got[0] != "On day 1 at 12:00: Church bells ring." {
+		t.Fatalf("next morning: %q", got)
+	}
+}
