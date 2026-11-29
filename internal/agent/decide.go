@@ -144,7 +144,7 @@ func decideSchema(eligible []string) *llm.Schema {
 	if len(eligible) > 0 {
 		actions = append(actions, "talk")
 		props["target"] = llm.Enum("for talk: who to talk to", eligible)
-		props["opener"] = llm.String("for talk: the first thing said, in the character's voice; empty otherwise")
+		props["opener"] = llm.String("for talk: the first thing said, spoken to the person chosen as target, in the character's voice; empty otherwise")
 	}
 	props["action"] = llm.Enum("what to do", actions)
 	return &llm.Schema{Name: "decide", Schema: llm.Object(props)}

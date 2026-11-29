@@ -23,7 +23,7 @@ smalltown replay <run-dir> [flags]    # same story from the recording, no model 
 | `--out` | none | directory to save the run in |
 | `--resume` | none | run directory to continue (see below) |
 | `--event` | none | director event, `"<day> <HH:MM> [@place] <text>"`, repeatable |
-| `--lines` | `6` | most lines in one conversation |
+| `--lines` | `6` | most lines in one conversation (a speaker can close it from line 4 on) |
 | `--verbose` | off | print events as they happen |
 
 `stderr` gets one line per day with the number of model calls and tokens, split into the

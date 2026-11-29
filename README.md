@@ -24,11 +24,12 @@ That prints two simulated days and saves the run in `runs/demo`. Around noon on 
 
 ```
 12:00 @bridge [world] A barge runs aground.
-12:00 @cafe June Castellanos → Eli Marsh: "Morning, Eli."
-    12:00 @cafe Eli Marsh → June Castellanos: "I keep meaning to ask you something."
+12:00 @park Priya Nair → June Castellanos: "Morning, June."
+    12:00 @park June Castellanos → Priya Nair: "Right. I'd best get back."
+    12:00 @park Priya Nair → June Castellanos: "Did you hear about the bridge?"
     ...
-12:00 @bakery Tomas Berg → Mira Okafor: "Morning, Mira."
-    12:00 @bakery Mira Okafor → Tomas Berg: "Did you hear about the bridge?"
+12:00 @cafe Mira Okafor → Eli Marsh: "Got a minute, Eli?"
+    12:00 @cafe Eli Marsh → Mira Okafor: "Right. I'd best get back."
 ```
 
 Replay it without calling any model, or continue it for more days:
