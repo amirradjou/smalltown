@@ -33,7 +33,7 @@ func NewScripted(t *town.Town, seed uint64) *fake.Client {
 		if tgt, ok := props["target"]; ok && rng.Float64() < 0.5 {
 			names := tgt.(map[string]any)["enum"].([]string)
 			other := names[rng.IntN(len(names))]
-			return map[string]any{"action": "talk", "target": other, "opener": opener(other, rng), "activity": "", "thought": thought}, nil
+			return map[string]any{"action": "talk", "target": other, "to_say": opener(other, rng), "activity": "", "thought": thought}, nil
 		}
 		if rng.Float64() < 0.15 {
 			return map[string]any{"action": "do", "activity": detours[rng.IntN(len(detours))], "thought": thought}, nil
