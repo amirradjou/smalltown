@@ -49,7 +49,7 @@ ollama pull qwen2.5:3b
 ```
 
 On a laptop CPU this takes a while: each call takes many seconds and a day is a few
-dozen calls. `--model claude` uses the Anthropic API with `ANTHROPIC_API_KEY` set; that backend
+dozen calls, or about a hundred with `qwen2.5:7b` and 30-minute steps (half an hour or more). `--model claude` uses the Anthropic API with `ANTHROPIC_API_KEY` set; that backend
 has unit tests but has not yet been run against the live API.
 
 ## What happens in a run
