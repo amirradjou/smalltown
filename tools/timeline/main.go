@@ -17,7 +17,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	"github.com/amirradjou/smalltown/internal/clock"
@@ -263,7 +262,7 @@ func overheardLines(today []event.Event, world []event.Event) []string {
 		if e.Kind != event.KindSay {
 			continue
 		}
-		if i > 0 && today[i-1].Kind == event.KindSay && today[i-1].Time == e.Time {
+		if i > 0 && today[i-1].Kind == event.KindSay && sameTalk(today[i-1], e) {
 			convs[len(convs)-1].lines = append(convs[len(convs)-1].lines, e)
 			continue
 		}
@@ -272,28 +271,30 @@ func overheardLines(today []event.Event, world []event.Event) []string {
 	if len(convs) == 0 {
 		return nil
 	}
-	pick := -1
-	if len(world) > 0 {
-		for i, c := range convs {
-			if c.lines[0].Time >= world[0].Time {
-				pick = i
-				break
-			}
+	// The longest conversation; on a tie, the first one at or after the
+	// day's first world event, else the earliest.
+	after := func(c conv) bool { return len(world) > 0 && c.lines[0].Time >= world[0].Time }
+	pick := 0
+	for i, c := range convs[1:] {
+		best := convs[pick]
+		if len(c.lines) > len(best.lines) || (len(c.lines) == len(best.lines) && after(c) && !after(best)) {
+			pick = i + 1
 		}
-	}
-	if pick < 0 {
-		idx := make([]int, len(convs))
-		for i := range idx {
-			idx[i] = i
-		}
-		sort.SliceStable(idx, func(a, b int) bool { return len(convs[idx[a]].lines) > len(convs[idx[b]].lines) })
-		pick = idx[0]
 	}
 	var out []string
 	for _, e := range convs[pick].lines[:min(4, len(convs[pick].lines))] {
 		out = append(out, fmt.Sprintf("%s  %s: “%s”", e.Time.Clock(), e.Actor, e.Text))
 	}
 	return out
+}
+
+// sameTalk reports whether two said lines belong to one conversation: same
+// tick, same place, same two people (as in internal/daylog).
+func sameTalk(a, b event.Event) bool {
+	if a.Time != b.Time || a.Location != b.Location {
+		return false
+	}
+	return (a.Actor == b.Actor && a.Target == b.Target) || (a.Actor == b.Target && a.Target == b.Actor)
 }
 
 func placeName(tn *town.Town, id string) string {
