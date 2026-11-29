@@ -46,7 +46,9 @@ func New(host, model string) *Client {
 		Host:        strings.TrimRight(host, "/"),
 		Models:      map[llm.Tier]string{llm.Cheap: model, llm.Smart: model},
 		Temperature: 0.8,
-		HTTP:        &http.Client{Timeout: 5 * time.Minute},
+		// A local model on a busy CPU can take several minutes for one long
+		// call (the digest reads the whole day), so the limit is generous.
+		HTTP: &http.Client{Timeout: 15 * time.Minute},
 	}
 }
 
