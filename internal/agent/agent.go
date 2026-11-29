@@ -40,6 +40,8 @@ type Agent struct {
 	seen map[string]bool
 	// lastTalk records when this agent last spoke with each other character.
 	lastTalk map[string]clock.Time
+	// news is every world event heard of, in order.
+	news []heard
 }
 
 // New creates an agent at home, asleep, with an empty memory.

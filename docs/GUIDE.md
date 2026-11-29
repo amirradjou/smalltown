@@ -79,9 +79,12 @@ recording is the same as if it had been run in one go, and it can be resumed aga
 4. **Perceive and decide**, in an order shuffled from the seed. A character only asks the
    model when something changed (someone arrived, something happened nearby). The answer
    is continue, do something else, or talk to someone present. Two characters talk at
-   most once every three hours.
+   most once every three hours. In a conversation every line is its own model call,
+   the opening line included, written by the speaker for the person they are talking to.
 5. **Remember.** New observations are rated for importance in one batched call and
-   added to memory.
+   added to memory. Director events a character hears of are kept at importance 8
+   without rating, and the last three from the past day are listed as "News you have
+   heard" in their decisions and conversations, so news gets passed on.
 
 At the last step of a day the narrator writes the digest from that day's conversations,
 world events and detours (at most 60 lines, keeping world events).

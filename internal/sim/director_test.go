@@ -36,7 +36,8 @@ func TestScheduledEventIsPerceived(t *testing.T) {
 	f := scripted(1)
 	var perceived []string
 	f.Handlers["decide"] = func(req llm.Request, _ *rand.Rand) (any, error) {
-		if strings.Contains(req.System, "The oven breaks down.") {
+		// Noticed on the spot, not recalled later under "News you have heard".
+		if strings.Contains(req.System, "\n- The oven breaks down.\n") {
 			perceived = append(perceived, req.System[len("You are "):strings.Index(req.System, ".")])
 		}
 		return map[string]any{"action": "continue", "activity": "", "thought": "Hm."}, nil
@@ -87,7 +88,13 @@ func TestWorldEventsLingerAtTheirPlace(t *testing.T) {
 	if err := s.Inject("", "Church bells ring."); err != nil {
 		t.Fatal(err)
 	}
-	news := func(a string, at clock.Time) []string { return s.perception(s.byName[a], at).Events }
+	news := func(a string, at clock.Time) []string {
+		var out []string
+		for _, n := range s.perception(s.byName[a], at).News {
+			out = append(out, n.As(at))
+		}
+		return out
+	}
 
 	if got := news("Mira Okafor", noon); len(got) != 2 || got[0] != "A barge runs aground." || got[1] != "Church bells ring." {
 		t.Fatalf("on the spot: %q", got)

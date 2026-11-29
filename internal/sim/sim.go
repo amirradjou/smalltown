@@ -256,9 +256,12 @@ func (s *Sim) act(ctx context.Context, now clock.Time) error {
 			if b == nil || busy[b.Name()] || b.Location != a.Location {
 				continue
 			}
-			lines, err := agent.Converse(ctx, now, a, b, d.Opener, s.cfg.MaxLines)
+			lines, err := agent.Converse(ctx, now, a, b, s.cfg.MaxLines)
 			if err != nil {
 				return err
+			}
+			if len(lines) == 0 {
+				continue
 			}
 			for _, l := range lines {
 				target := b.Name()
@@ -304,21 +307,20 @@ func (s *Sim) perception(a *agent.Agent, now clock.Time) agent.Perception {
 		}
 	}
 	s.cursor[a.Name()] = s.Log.Len()
-	p.Events = append(p.Events, s.worldNews(a, now)...)
+	p.News = s.worldNews(a, now)
 	return p
 }
 
-// worldNews returns the world events a perceives now, each once: town-wide
+// worldNews returns the world events a hears of now, each once: town-wide
 // ones whenever a is next awake, located ones while a is at that place within
-// EventLinger of the event. One that happened before this tick is told as
-// such, so a late arrival knows it is not happening right now.
-func (s *Sim) worldNews(a *agent.Agent, now clock.Time) []string {
+// EventLinger of the event.
+func (s *Sim) worldNews(a *agent.Agent, now clock.Time) []agent.News {
 	heard := s.heard[a.Name()]
 	if heard == nil {
 		heard = map[int]bool{}
 		s.heard[a.Name()] = heard
 	}
-	var out []string
+	var out []agent.News
 	for _, e := range s.world {
 		if heard[e.Seq] {
 			continue
@@ -327,14 +329,7 @@ func (s *Sim) worldNews(a *agent.Agent, now clock.Time) []string {
 			continue
 		}
 		heard[e.Seq] = true
-		switch {
-		case e.Time == now:
-			out = append(out, e.Text)
-		case e.Time.Day() == now.Day():
-			out = append(out, fmt.Sprintf("Earlier today, at %s: %s", e.Time.Clock(), e.Text))
-		default:
-			out = append(out, fmt.Sprintf("On day %d at %s: %s", e.Time.Day(), e.Time.Clock(), e.Text))
-		}
+		out = append(out, agent.News{Time: e.Time, Text: e.Text})
 	}
 	return out
 }

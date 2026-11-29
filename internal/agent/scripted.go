@@ -33,7 +33,7 @@ func NewScripted(t *town.Town, seed uint64) *fake.Client {
 		if tgt, ok := props["target"]; ok && rng.Float64() < 0.5 {
 			names := tgt.(map[string]any)["enum"].([]string)
 			other := names[rng.IntN(len(names))]
-			return map[string]any{"action": "talk", "target": other, "to_say": opener(other, rng), "activity": "", "thought": thought}, nil
+			return map[string]any{"action": "talk", "target": other, "activity": "", "thought": thought}, nil
 		}
 		if rng.Float64() < 0.15 {
 			return map[string]any{"action": "do", "activity": detours[rng.IntN(len(detours))], "thought": thought}, nil
@@ -41,6 +41,11 @@ func NewScripted(t *town.Town, seed uint64) *fake.Client {
 		return map[string]any{"action": "continue", "activity": "", "thought": thought}, nil
 	}
 	f.Handlers["converse"] = func(req llm.Request, rng *rand.Rand) (any, error) {
+		if strings.Contains(req.Messages[0].Text, OpeningMarker) {
+			if m := listenerRe.FindStringSubmatch(req.System); m != nil {
+				return map[string]any{"say": opener(m[1], rng), "end": false}, nil
+			}
+		}
 		n := strings.Count(req.Messages[0].Text, "\n") - 1
 		return map[string]any{"say": replies[rng.IntN(len(replies))], "end": n >= 3 && rng.Float64() < 0.6}, nil
 	}
@@ -60,10 +65,12 @@ func NewScripted(t *town.Town, seed uint64) *fake.Client {
 }
 
 var (
-	whoRe   = regexp.MustCompile(`You are ([^.\n]+)\.`)
-	itemRe  = regexp.MustCompile(`^\d+\. (.*)$`)
-	sayRe   = regexp.MustCompile(`^(\d\d:\d\d)(?: @\S+)? (.+?) → (.+?): "`)
-	worldRe = regexp.MustCompile(`\[world\] (.*)$`)
+	whoRe = regexp.MustCompile(`You are ([^.\n]+)\.`)
+	// listenerRe finds who the speaker is addressing in a converse prompt.
+	listenerRe = regexp.MustCompile(` speaking to ([^,]+), `)
+	itemRe     = regexp.MustCompile(`^\d+\. (.*)$`)
+	sayRe      = regexp.MustCompile(`^(\d\d:\d\d)(?: @\S+)? (.+?) → (.+?): "`)
+	worldRe    = regexp.MustCompile(`\[world\] (.*)$`)
 )
 
 // scriptedDigest counts the day instead of reading it: how many

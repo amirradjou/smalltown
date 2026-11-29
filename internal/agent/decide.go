@@ -19,13 +19,14 @@ const TalkCooldown = 3 * 60
 type Perception struct {
 	Present []string // other characters at the same location
 	Events  []string // recent happenings here, as seen by this agent
+	News    []News   // world events heard of for the first time
 }
 
 // Perceive records the perception and reports whether anything is new: a
 // character who was not here last tick, or an event. When nothing is new the
 // agent simply carries on and no model is called.
 func (a *Agent) Perceive(now clock.Time, p Perception) bool {
-	novel := len(p.Events) > 0
+	novel := len(p.Events) > 0 || len(p.News) > 0
 	seen := make(map[string]bool, len(p.Present))
 	for _, name := range p.Present {
 		seen[name] = true
@@ -36,6 +37,9 @@ func (a *Agent) Perceive(now clock.Time, p Perception) bool {
 	}
 	for _, e := range p.Events {
 		a.Observe(now, e)
+	}
+	for _, n := range p.News {
+		a.hear(now, n)
 	}
 	a.seen = seen
 	return novel
@@ -57,13 +61,8 @@ func (a *Agent) MarkTalked(other string, now clock.Time) { a.lastTalk[other] = n
 type Decision struct {
 	Action   string `json:"action"`   // continue | do | talk
 	Activity string `json:"activity"` // for do: what, staying at the current location
-	Target   string `json:"target"`   // for talk: who
-	// Opener is the first thing said, for talk. Its JSON key sorts after
-	// "target" and "thought": schema properties are emitted in key order and
-	// local models fill them in that order, so the listener is chosen before
-	// the line is written.
-	Opener  string `json:"to_say"`
-	Thought string `json:"thought"` // one sentence of inner monologue
+	Target   string `json:"target"`   // for talk: who (the first line is written in Converse)
+	Thought  string `json:"thought"`  // one sentence of inner monologue
 }
 
 // Decide asks the model how the agent reacts to a perception.
@@ -76,7 +75,11 @@ func (a *Agent) Decide(ctx context.Context, now clock.Time, p Perception) (Decis
 	}
 	sort.Strings(eligible)
 
-	query := strings.Join(append(append([]string{}, p.Present...), p.Events...), " ")
+	notice := append([]string{}, p.Events...)
+	for _, n := range p.News {
+		notice = append(notice, n.As(now))
+	}
+	query := strings.Join(append(append([]string{}, p.Present...), notice...), " ")
 	mems, err := a.Memory.Retrieve(ctx, query, now, 8)
 	if err != nil {
 		return Decision{}, err
@@ -90,9 +93,10 @@ func (a *Agent) Decide(ctx context.Context, now clock.Time, p Perception) (Decis
 	} else {
 		b.WriteString("Nobody else is here.\n")
 	}
-	for _, e := range p.Events {
+	for _, e := range notice {
 		fmt.Fprintf(&b, "- %s\n", e)
 	}
+	b.WriteString(a.newsSection(now, false))
 	b.WriteString(memoriesSection("Memories that come to mind", mems))
 	b.WriteString(`
 Decide what ` + a.Char.Name + ` does next: "continue" the plan, "do" something else for a while here`)
@@ -118,12 +122,11 @@ Decide what ` + a.Char.Name + ` does next: "continue" the plan, "do" something e
 		return Decision{}, fmt.Errorf("decide %s: bad JSON: %w", a.Char.Name, err)
 	}
 	d.Activity = strings.TrimSpace(d.Activity)
-	d.Opener = strings.TrimSpace(d.Opener)
-	// Guard the model: talk needs an eligible target and an opener; do needs
-	// an activity. Anything else degrades to continue.
+	// Guard the model: talk needs an eligible target; do needs an activity.
+	// Anything else degrades to continue.
 	switch d.Action {
 	case "talk":
-		if !contains(eligible, d.Target) || d.Opener == "" {
+		if !contains(eligible, d.Target) {
 			d.Action = "continue"
 		}
 	case "do":
@@ -148,7 +151,6 @@ func decideSchema(eligible []string) *llm.Schema {
 	if len(eligible) > 0 {
 		actions = append(actions, "talk")
 		props["target"] = llm.Enum("for talk: who to talk to", eligible)
-		props["to_say"] = llm.String("for talk: the first thing said, spoken to the person chosen as target, in the character's voice; empty otherwise")
 	}
 	props["action"] = llm.Enum("what to do", actions)
 	return &llm.Schema{Name: "decide", Schema: llm.Object(props)}
