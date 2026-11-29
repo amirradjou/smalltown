@@ -58,8 +58,12 @@ type Decision struct {
 	Action   string `json:"action"`   // continue | do | talk
 	Activity string `json:"activity"` // for do: what, staying at the current location
 	Target   string `json:"target"`   // for talk: who
-	Opener   string `json:"opener"`   // for talk: the first thing said
-	Thought  string `json:"thought"`  // one sentence of inner monologue
+	// Opener is the first thing said, for talk. Its JSON key sorts after
+	// "target" and "thought": schema properties are emitted in key order and
+	// local models fill them in that order, so the listener is chosen before
+	// the line is written.
+	Opener  string `json:"to_say"`
+	Thought string `json:"thought"` // one sentence of inner monologue
 }
 
 // Decide asks the model how the agent reacts to a perception.
@@ -144,7 +148,7 @@ func decideSchema(eligible []string) *llm.Schema {
 	if len(eligible) > 0 {
 		actions = append(actions, "talk")
 		props["target"] = llm.Enum("for talk: who to talk to", eligible)
-		props["opener"] = llm.String("for talk: the first thing said, in the character's voice; empty otherwise")
+		props["to_say"] = llm.String("for talk: the first thing said, spoken to the person chosen as target, in the character's voice; empty otherwise")
 	}
 	props["action"] = llm.Enum("what to do", actions)
 	return &llm.Schema{Name: "decide", Schema: llm.Object(props)}

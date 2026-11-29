@@ -23,7 +23,7 @@ smalltown replay <run-dir> [flags]    # same story from the recording, no model 
 | `--out` | none | directory to save the run in |
 | `--resume` | none | run directory to continue (see below) |
 | `--event` | none | director event, `"<day> <HH:MM> [@place] <text>"`, repeatable |
-| `--lines` | `6` | most lines in one conversation |
+| `--lines` | `6` | most lines in one conversation (a speaker can close it from line 4 on) |
 | `--verbose` | off | print events as they happen |
 
 `stderr` gets one line per day with the number of model calls and tokens, split into the
@@ -37,7 +37,8 @@ cheap and smart tiers. In scripted mode the token numbers are estimates.
   is a keyword score; the digest counts conversations. It is deterministic from the seed.
 - **ollama**: talks to `http://localhost:11434` (or `OLLAMA_HOST`) with structured JSON
   output. Default model `qwen2.5:3b` for both tiers. The 3B model follows the schemas but
-  makes things up freely; 7B is better and much slower on a CPU.
+  makes things up freely; 7B is better and much slower on a CPU (about 20 s a call on a
+  12-core laptop). One call may take up to 15 minutes before it fails.
 - **claude**: Anthropic API, `ANTHROPIC_API_KEY` from the environment. Defaults are a
   Haiku model for the cheap tier and an Opus model for the smart tier. The shared town
   prompt is sent as a cached prefix. This backend is covered by unit tests against a fake

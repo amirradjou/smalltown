@@ -76,3 +76,50 @@ func TestConverseRespectsMaxLines(t *testing.T) {
 		t.Fatalf("lines=%d lastFlags=%d", len(lines), lastFlags)
 	}
 }
+
+func TestConverseIgnoresAnEarlyEnd(t *testing.T) {
+	tn := loadTown(t)
+	f := fake.New(1)
+	var systems []string
+	f.Handlers["converse"] = func(req llm.Request, _ *rand.Rand) (any, error) {
+		systems = append(systems, req.System)
+		return map[string]any{"say": "Well, that's that.", "end": true}, nil
+	}
+	a, b := newAgent(t, tn, "Eli Marsh", f), newAgent(t, tn, "June Castellanos", f)
+	lines, err := Converse(context.Background(), clock.At(1, 10, 0), a, b, "Morning, June.", 6)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(lines) != MinLines {
+		t.Fatalf("lines = %d, want %d: an end before MinLines is ignored, the first one after it is honoured", len(lines), MinLines)
+	}
+	if !strings.Contains(systems[0], "as June Castellanos speaking to Eli Marsh") || !strings.Contains(systems[0], "Keep the conversation going") {
+		t.Fatalf("first reply prompt = %q", systems[0])
+	}
+	if strings.Contains(systems[len(systems)-1], "Keep the conversation going") {
+		t.Fatal("the reply that reaches MinLines may close the conversation")
+	}
+}
+
+func TestConverseStripsASpeakerLabel(t *testing.T) {
+	tn := loadTown(t)
+	f := fake.New(1)
+	replies := []string{"Tomas Berg: Busy as ever, June.", "June: Glad to hear it.", "Note: the oven is fixed."}
+	f.Handlers["converse"] = func(req llm.Request, _ *rand.Rand) (any, error) {
+		say := replies[0]
+		replies = replies[1:]
+		return map[string]any{"say": say, "end": false}, nil
+	}
+	a, b := newAgent(t, tn, "June Castellanos", f), newAgent(t, tn, "Mira Okafor", f)
+	lines, err := Converse(context.Background(), clock.At(1, 15, 0), a, b, "How are you, Mira?", 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := []string{lines[1].Text, lines[2].Text, lines[3].Text}
+	want := []string{"Busy as ever, June.", "Glad to hear it.", "Note: the oven is fixed."}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("line %d = %q, want %q", i+1, got[i], want[i])
+		}
+	}
+}

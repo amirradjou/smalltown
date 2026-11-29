@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"math/rand/v2"
 	"strings"
 	"testing"
@@ -39,7 +40,7 @@ func TestDecideTalkNeedsEligibleTarget(t *testing.T) {
 	var gotSchema map[string]any
 	f.Handlers["decide"] = func(req llm.Request, _ *rand.Rand) (any, error) {
 		gotSchema = req.Output.Schema
-		return map[string]any{"action": "talk", "target": "Tomas Berg", "opener": "Morning, Tomas.", "activity": "", "thought": "He looks tired."}, nil
+		return map[string]any{"action": "talk", "target": "Tomas Berg", "to_say": "Morning, Tomas.", "activity": "", "thought": "He looks tired."}, nil
 	}
 	a := newAgent(t, tn, "Mira Okafor", f)
 	a.Location = "bakery"
@@ -102,5 +103,20 @@ func TestDecideWithSchemaOnlyFake(t *testing.T) {
 	}
 	if d.Action != "continue" && d.Action != "do" && d.Action != "talk" {
 		t.Fatalf("action = %q", d.Action)
+	}
+}
+
+// Local models fill JSON fields in the order the schema lists them, and the
+// schema is marshalled with sorted keys: the listener and the thought must
+// come before the words, or the words get addressed to someone else.
+func TestDecideSchemaPicksTheListenerBeforeTheWords(t *testing.T) {
+	b, err := json.Marshal(decideSchema([]string{"Tomas Berg"}).Schema["properties"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(b)
+	target, thought, say := strings.Index(s, `"target"`), strings.Index(s, `"thought"`), strings.Index(s, `"to_say"`)
+	if target < 0 || thought < 0 || say < 0 || !(target < say && thought < say) {
+		t.Fatalf("field order in %s", s)
 	}
 }

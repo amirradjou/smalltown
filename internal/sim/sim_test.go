@@ -43,7 +43,7 @@ func scripted(seed uint64) *fake.Client {
 		props := req.Output.Schema["properties"].(map[string]any)
 		if tgt, ok := props["target"]; ok {
 			names := tgt.(map[string]any)["enum"].([]string)
-			return map[string]any{"action": "talk", "target": names[0], "opener": "Hello there.", "activity": "", "thought": "Company."}, nil
+			return map[string]any{"action": "talk", "target": names[0], "to_say": "Hello there.", "activity": "", "thought": "Company."}, nil
 		}
 		return map[string]any{"action": "continue", "activity": "", "thought": "Quiet."}, nil
 	}

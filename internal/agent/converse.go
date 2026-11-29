@@ -15,10 +15,16 @@ type Line struct {
 	Text    string
 }
 
+// MinLines is how long a conversation runs before a speaker may close it.
+// Local models tend to close every conversation on the first reply, which
+// leaves two-line exchanges, so an earlier end is ignored.
+const MinLines = 4
+
 // Converse runs a conversation that a opens with b at their shared location.
 // Each turn is one model call for the speaker with their own memories in
-// context; the exchange ends when a speaker closes it or maxLines is reached.
-// Both participants remember the whole transcript and start their cooldown.
+// context; the exchange ends when a speaker closes it (from MinLines on) or
+// maxLines is reached. Both participants remember the whole transcript and
+// start their cooldown.
 func Converse(ctx context.Context, now clock.Time, a, b *Agent, opener string, maxLines int) ([]Line, error) {
 	if maxLines < 2 {
 		maxLines = 2
@@ -30,11 +36,12 @@ func Converse(ctx context.Context, now clock.Time, a, b *Agent, opener string, m
 		if err != nil {
 			return lines, err
 		}
+		say = speaker.stripSpeakerLabel(say)
 		if say == "" {
 			break
 		}
 		lines = append(lines, Line{Speaker: speaker.Name(), Text: say})
-		if end {
+		if end && len(lines) >= min(MinLines, maxLines) {
 			break
 		}
 		speaker, other = other, speaker
@@ -57,13 +64,17 @@ func (a *Agent) reply(ctx context.Context, now clock.Time, other string, lines [
 	}
 	var b strings.Builder
 	b.WriteString(a.situation(now))
-	fmt.Fprintf(&b, "You are in a conversation with %s.\n", other)
+	fmt.Fprintf(&b, "You are talking with %s, and it is your turn to speak to them.\n", other)
 	b.WriteString(memoriesSection("Memories that come to mind", mems))
-	b.WriteString("\nReply with your next line only, in your own voice, one to three sentences. ")
-	if last {
+	fmt.Fprintf(&b, "\nReply with your next line only, as %s speaking to %s, one to three sentences in your own voice. ", a.Char.Name, other)
+	b.WriteString("Write only the spoken words, with no name in front. Do not repeat anything already said. ")
+	switch {
+	case last:
 		b.WriteString("This must be your last line: wrap the conversation up naturally.")
-	} else {
-		b.WriteString("Set end to true if this line naturally closes the conversation.")
+	case len(lines)+1 < MinLines:
+		b.WriteString("Keep the conversation going: answer, ask something back or bring up what is on your mind. Set end to false.")
+	default:
+		b.WriteString("Set end to true only if this line naturally closes the conversation.")
 	}
 	b.WriteString("\n")
 
@@ -91,6 +102,23 @@ func (a *Agent) reply(ctx context.Context, now clock.Time, other string, lines [
 		return "", false, fmt.Errorf("converse %s: bad JSON: %w", a.Char.Name, err)
 	}
 	return strings.TrimSpace(out.Say), out.End || last, nil
+}
+
+// stripSpeakerLabel removes a leading "Name:" that models copy from the
+// transcript format, for any resident's full or first name.
+func (a *Agent) stripSpeakerLabel(say string) string {
+	head, rest, ok := strings.Cut(say, ":")
+	if !ok {
+		return say
+	}
+	head = strings.TrimSpace(head)
+	for _, c := range a.Town.Characters {
+		first, _, _ := strings.Cut(c.Name, " ")
+		if head == c.Name || head == first {
+			return strings.TrimSpace(rest)
+		}
+	}
+	return say
 }
 
 var converseSchema = &llm.Schema{Name: "converse", Schema: llm.Object(map[string]any{
